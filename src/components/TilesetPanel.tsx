@@ -1,55 +1,51 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { canvasBlob, saveBlob, tileCanvases, toCanvas } from '../lib/pixel/canvas';
-import { TILE_SIZES, VARIANT_COUNT, renderTile, type TileSize } from '../lib/pixel/generator';
-import { TERRAINS, type TerrainId } from '../lib/pixel/terrains';
-import { buildAtlas, overlayId, variantId, type Tileset } from '../lib/pixel/tileset';
+import { canvasBlob, saveBlob, toCanvas, type Art } from '../lib/pixel/canvas';
+import { TILE_SIZES, type TileSize } from '../lib/pixel/core';
+import { PROPS, renderProp } from '../lib/pixel/props';
+import { TERRAINS, isLiquid } from '../lib/pixel/terrains';
+import {
+  BLOCK, FRAMES, FRAME_MS, buildAutotileSheet, buildTileset, extrudeAtlas, fillId, getTile, landId, shoreId, tileRect,
+} from '../lib/pixel/tileset';
 import { Button, Panel, type Notify } from './ui';
 
-const PREVIEW = 384;
+const GROUPS = ['Трава', 'Земля', 'Вода и лёд', 'Камень и полы'] as const;
 
-export default function TilesetPanel({
-  set,
-  extrude,
-  notify,
-}: {
-  set: Tileset;
-  extrude: number;
-  notify: Notify;
-}) {
-  const [terrain, setTerrain] = useState<TerrainId>('grass');
+export default function TilesetPanel({ art, extrude, notify }: { art: Art; extrude: number; notify: Notify }) {
+  const [terrain, setTerrain] = useState(() => TERRAINS.findIndex((t) => t.id === 'grass'));
   const [grid, setGrid] = useState(false);
   const preview = useRef<HTMLCanvasElement>(null);
-  const ti = TERRAINS.findIndex((t) => t.id === terrain);
-  const tiles = useMemo(() => tileCanvases(set), [set]);
-  const urls = useMemo(() => tiles.map((c) => c?.toDataURL() ?? ''), [tiles]);
-  const { size } = set;
+  const { set } = art;
+  const { size, seed } = set;
+  const liquid = isLiquid(terrain);
+  const t = TERRAINS[terrain];
+  const thumbs = useMemo(() => set.blocks.map((b) => toCanvas(b).toDataURL()), [set]);
+  const propUrls = useMemo(() => art.props.map((c) => c.toDataURL()), [art]);
+  const side = size * BLOCK * 2;
 
   useEffect(() => {
     const ctx = preview.current!.getContext('2d')!;
-    ctx.imageSmoothingEnabled = false;
-    const scale = Math.max(1, Math.floor(PREVIEW / (size * 6)));
-    const step = size * scale;
     let frame = 0;
     const draw = () => {
-      for (let y = 0; y * step < PREVIEW; y++) {
-        for (let x = 0; x * step < PREVIEW; x++) {
-          const v = terrain === 'water' ? frame % VARIANT_COUNT : (x * 7 + y * 13) % 11 < VARIANT_COUNT ? (x * 7 + y * 13) % 11 : 0;
-          ctx.drawImage(tiles[variantId(ti, v)]!, x * step, y * step, step, step);
+      for (let y = 0; y < BLOCK * 2; y++) {
+        for (let x = 0; x < BLOCK * 2; x++) {
+          const position = (y % BLOCK) * BLOCK + (x % BLOCK);
+          const from = tileRect(fillId(terrain, position) + (liquid ? frame * 16 : 0), size);
+          ctx.drawImage(art.atlas, from.x, from.y, size, size, x * size, y * size, size, size);
           if (grid) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-            ctx.strokeRect(x * step + 0.5, y * step + 0.5, step, step);
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.strokeRect(x * size + 0.5, y * size + 0.5, size, size);
           }
         }
       }
     };
     draw();
-    if (terrain !== 'water') return;
+    if (!liquid) return;
     const timer = setInterval(() => {
-      frame++;
+      frame = (frame + 1) % FRAMES;
       draw();
-    }, 220);
+    }, FRAME_MS);
     return () => clearInterval(timer);
-  }, [tiles, terrain, ti, size, grid]);
+  }, [art, terrain, liquid, size, grid]);
 
   const download = async (canvas: HTMLCanvasElement, name: string) => {
     try {
@@ -59,68 +55,104 @@ export default function TilesetPanel({
       notify('Не удалось создать PNG');
     }
   };
-  const downloadTile = (s: TileSize) =>
-    download(toCanvas(renderTile(TERRAINS[ti], s, set.seed)), `${terrain}_${s}x${s}.png`);
+
+  const downloadTexture = (s: TileSize) => {
+    const source = s === size ? set : buildTileset(s, seed, [terrain]);
+    download(toCanvas(source.blocks[terrain]), `${t.id}_${s}px.png`);
+  };
+  const downloadTile = (s: TileSize) => {
+    const source = s === size ? set : buildTileset(s, seed, [terrain]);
+    download(toCanvas(getTile(source, fillId(terrain, 0))), `${t.id}_tile_${s}x${s}.png`);
+  };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_minmax(0,1fr)]">
-      <Panel title="Местность" className="self-start">
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-          {TERRAINS.map((t, i) => (
-            <Button key={t.id} active={t.id === terrain} onClick={() => setTerrain(t.id)} className="flex items-center gap-3 text-left">
-              <img src={urls[variantId(i, 0)]} alt="" className="h-8 w-8 rounded [image-rendering:pixelated]" />
-              {t.name}
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)_300px]">
+        <Panel title={`Местности · ${TERRAINS.length}`} className="max-h-[760px] self-start overflow-y-auto">
+          {GROUPS.map((group) => (
+            <div key={group} className="mb-3">
+              <p className="mb-1 text-xs text-slate-500">{group}</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {TERRAINS.map((item, i) =>
+                  item.group !== group ? null : (
+                    <button key={item.id} title={item.name} aria-label={item.name} aria-pressed={i === terrain} onClick={() => setTerrain(i)}
+                      className={`rounded-md border-2 p-0.5 ${i === terrain ? 'border-emerald-400' : 'border-transparent hover:border-slate-500'}`}>
+                      <img src={thumbs[i]} alt="" className="aspect-square w-full rounded [image-rendering:pixelated]" />
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+          ))}
+        </Panel>
+
+        <Panel title={`${t.name} · повтор 8 × 8 тайлов`} className="self-start">
+          <canvas ref={preview} width={side} height={side} className="mx-auto w-full max-w-[640px] rounded-lg [image-rendering:pixelated]" />
+          <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> Показать границы тайлов
+          </label>
+        </Panel>
+
+        <div className="min-w-0 space-y-4">
+          <Panel title="Скачать текстуру 4 × 4 тайла">
+            <div className="grid grid-cols-3 gap-2">
+              {TILE_SIZES.map((s) => (
+                <Button key={s} primary onClick={() => downloadTexture(s)}>{s} px</Button>
+              ))}
+            </div>
+            <p className="mb-2 mt-3 text-xs text-slate-500">Или один тайл:</p>
+            <div className="grid grid-cols-3 gap-2">
+              {TILE_SIZES.map((s) => (
+                <Button key={s} onClick={() => downloadTile(s)}>{s} × {s}</Button>
+              ))}
+            </div>
+          </Panel>
+          <Panel title="Всё сразу">
+            <Button className="w-full" onClick={() => download(toCanvas(extrudeAtlas(set, extrude)), `tileset_${size}px.png`)}>
+              Полный атлас {size} px
             </Button>
+            <Button className="mt-2 w-full" onClick={() => download(toCanvas(buildAutotileSheet(size, seed)), `autotile_${size}px.png`)}>
+              Набор переходов {size} px
+            </Button>
+          </Panel>
+          <Panel title={liquid ? 'Берег (пена)' : 'Переходы'}>
+            <div className="grid grid-cols-4 gap-1">
+              {Array.from({ length: 14 }, (_, i) => i + 1).map((m) => (
+                <TileThumb key={m} art={art} id={liquid ? shoreId(terrain, m, 0) : landId(terrain, 0, m)} under={liquid ? fillId(terrain, 0) : undefined} />
+              ))}
+            </div>
+          </Panel>
+        </div>
+      </div>
+
+      <Panel title={`Объекты · ${PROPS.length} · нажмите, чтобы скачать PNG ${size} px`}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+          {PROPS.map((p, i) => (
+            <button key={p.id} onClick={() => download(toCanvas(renderProp(p, size, seed)), `${p.id}_${size}px.png`)}
+              className="flex flex-col items-center justify-end gap-1 rounded-lg border border-slate-800 bg-slate-800/50 p-2 hover:border-emerald-400">
+              <img src={propUrls[i]} alt="" className="h-24 w-full object-contain object-bottom [image-rendering:pixelated]" />
+              <span className="text-center text-xs text-slate-300">{p.name}</span>
+            </button>
           ))}
         </div>
       </Panel>
-
-      <Panel title="Проверка бесшовности" className="self-start">
-        <canvas ref={preview} width={PREVIEW} height={PREVIEW} className="mx-auto w-full max-w-96 rounded-lg [image-rendering:pixelated]" />
-        <label className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> Показать границы тайлов
-        </label>
-      </Panel>
-
-      <div className="min-w-0 space-y-4">
-        <Panel title="Скачать тайл PNG">
-          <div className="grid grid-cols-3 gap-2">
-            {TILE_SIZES.map((s) => (
-              <Button key={s} primary onClick={() => downloadTile(s)}>
-                {s} × {s}
-              </Button>
-            ))}
-          </div>
-          <Button className="mt-2 w-full" onClick={() => download(toCanvas(buildAtlas(set, extrude)), `tileset_${size}px.png`)}>
-            Весь атлас {size} px (все местности)
-          </Button>
-        </Panel>
-
-        <Panel title={terrain === 'water' ? 'Кадры анимации' : 'Варианты'}>
-          <div className="flex gap-2">
-            {Array.from({ length: VARIANT_COUNT }, (_, v) => (
-              <button key={v} title="Скачать" onClick={() => download(tiles[variantId(ti, v)]!, `${terrain}_${size}_${v}.png`)}>
-                <img src={urls[variantId(ti, v)]} alt={`Вариант ${v + 1}`} className="h-16 w-16 rounded-md [image-rendering:pixelated]" />
-              </button>
-            ))}
-          </div>
-        </Panel>
-
-        <Panel title="Переходы (автотайлинг, 16 масок)">
-          <div className="grid w-fit grid-cols-4 gap-1">
-            {Array.from({ length: 16 }, (_, m) => (
-              <button
-                key={m}
-                title={`Маска ${m}: скачать`}
-                onClick={() => download(tiles[overlayId(ti, m)]!, `${terrain}_${size}_mask${m}.png`)}
-                className="rounded bg-[repeating-conic-gradient(#1e293b_0_25%,#334155_0_50%)] bg-[length:16px_16px]"
-              >
-                <img src={urls[overlayId(ti, m)]} alt={`Маска ${m}`} className="h-12 w-12 [image-rendering:pixelated]" />
-              </button>
-            ))}
-          </div>
-        </Panel>
-      </div>
     </div>
+  );
+}
+
+function TileThumb({ art, id, under }: { art: Art; id: number; under?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { size } = art.set;
+  useEffect(() => {
+    const ctx = ref.current!.getContext('2d')!;
+    ctx.clearRect(0, 0, size, size);
+    for (const tile of under === undefined ? [id] : [under, id]) {
+      const from = tileRect(tile, size);
+      ctx.drawImage(art.atlas, from.x, from.y, size, size, 0, 0, size, size);
+    }
+  }, [art, id, under, size]);
+  return (
+    <canvas ref={ref} width={size} height={size}
+      className="aspect-square w-full rounded bg-[repeating-conic-gradient(#1e293b_0_25%,#334155_0_50%)] bg-[length:16px_16px] [image-rendering:pixelated]" />
   );
 }

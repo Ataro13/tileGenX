@@ -1,6 +1,6 @@
-/** Browser helpers: pixels → canvas → PNG download. */
-import type { Pixels } from './generator';
-import { COLUMNS, cellTiles, type Tileset, type Vertices } from './tileset';
+/** Browser helpers: pixels → canvas → PNG, map drawing. */
+import type { Pixels } from './core';
+import { cellTiles, propOrigin, tileRect, type GameMap, type Tileset } from './tileset';
 
 export function toCanvas(img: Pixels): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -16,7 +16,8 @@ export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   );
 }
 
-export async function canvasBytes(canvas: HTMLCanvasElement) {
+export async function pngBytes(img: Pixels | HTMLCanvasElement) {
+  const canvas = img instanceof HTMLCanvasElement ? img : toCanvas(img);
   return new Uint8Array(await (await canvasBlob(canvas)).arrayBuffer());
 }
 
@@ -29,24 +30,30 @@ export function saveBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export const tileCanvases = (set: Tileset) => set.tiles.map((t) => (t ? toCanvas(t) : undefined));
+export interface Art {
+  set: Tileset;
+  atlas: HTMLCanvasElement;
+  props: HTMLCanvasElement[];
+}
 
-export function drawMap(
-  ctx: CanvasRenderingContext2D,
-  tiles: Array<HTMLCanvasElement | undefined>,
-  map: Vertices,
-  size: number,
-  seed: number,
-  frame: number,
-) {
-  for (let y = 0; y < map.length - 1; y++) {
-    for (let x = 0; x < map[0].length - 1; x++) {
-      cellTiles(map, x, y, seed).forEach((id, layer) => {
-        if (id < 0) return;
-        // water ground tile is animated: frames sit next to it in the atlas
-        const animated = layer === 0 && id === COLUMNS;
-        ctx.drawImage(tiles[animated ? id + frame : id]!, x * size, y * size);
-      });
+export const createArt = (set: Tileset): Art => ({ set, atlas: toCanvas(set.atlas), props: set.props.map(toCanvas) });
+
+export function drawMap(ctx: CanvasRenderingContext2D, art: Art, map: GameMap, frame: number) {
+  const { size } = art.set;
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      for (const id of cellTiles(map, x, y, frame)) {
+        const from = tileRect(id, size);
+        ctx.drawImage(art.atlas, from.x, from.y, size, size, x * size, y * size, size, size);
+      }
     }
   }
+  // row by row, so lower props overlap the ones behind them
+  map.props.forEach((row, y) =>
+    row.forEach((prop, x) => {
+      if (prop < 0) return;
+      const at = propOrigin(prop, x, y, size);
+      ctx.drawImage(art.props[prop], at.x, at.y);
+    }),
+  );
 }

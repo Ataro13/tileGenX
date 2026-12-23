@@ -1,75 +1,64 @@
 /** Builds the downloadable engine starter pack (ZIP). */
-import { canvasBytes, drawMap, tileCanvases, toCanvas } from './canvas';
-import { VARIANT_COUNT, type TileSize } from './generator';
-import { TERRAINS } from './terrains';
-import {
-  buildAtlas,
-  buildTileset,
-  cellTiles,
-  collisionGrid,
-  overlayId,
-  tiledMap,
-  tiledTsx,
-  tilesetMeta,
-  variantId,
-  type Vertices,
-} from './tileset';
-import { createZip } from './zip';
+import { createArt, drawMap, pngBytes } from './canvas';
+import type { TileSize } from './core';
 import demoHtml from './pack-files/demo.html?raw';
 import readme from './pack-files/README.md?raw';
+import { PROPS } from './props';
+import { TERRAINS, isLiquid } from './terrains';
+import { autotileTsx, tiledMap, tiledTsx, tilesetMeta } from './tiled';
+import { FRAMES, buildAutotileSheet, buildTileset, cellTiles, collisionGrid, extrudeAtlas, getTile, liquidId, type GameMap } from './tileset';
+import { createZip } from './zip';
 
-export async function buildPack(sizes: readonly TileSize[], seed: number, extrude: number, map: Vertices) {
+export async function buildPack(sizes: readonly TileSize[], seed: number, extrude: number, map: GameMap) {
   const files: Array<{ name: string; data: Uint8Array | string }> = [];
-  const width = map[0].length - 1;
-  const height = map.length - 1;
+  const demoSize = sizes.includes(32) ? 32 : sizes[0];
 
   for (const size of sizes) {
     const set = buildTileset(size, seed);
     const dir = `${size}px`;
     files.push(
-      { name: `${dir}/tileset.png`, data: await canvasBytes(toCanvas(buildAtlas(set, extrude))) },
+      { name: `${dir}/tileset.png`, data: await pngBytes(extrudeAtlas(set, extrude)) },
       { name: `${dir}/tileset.json`, data: JSON.stringify(tilesetMeta(size, extrude), null, 2) },
       { name: `${dir}/tileset.tsx`, data: tiledTsx(size, extrude) },
-      { name: `${dir}/map.tmj`, data: JSON.stringify(tiledMap(map, size, extrude, seed)) },
+      { name: `${dir}/autotile.png`, data: await pngBytes(buildAutotileSheet(size, seed)) },
+      { name: `${dir}/autotile.tsx`, data: autotileTsx(size) },
+      { name: `${dir}/map.tmj`, data: JSON.stringify(tiledMap(map, size, extrude)) },
     );
-    for (const [ti, t] of TERRAINS.entries()) {
-      for (let v = 0; v < VARIANT_COUNT; v++) {
-        const label = t.id === 'water' ? 'frame' : 'variant';
-        files.push({ name: `${dir}/tiles/${t.id}/${label}_${v}.png`, data: await canvasBytes(toCanvas(set.tiles[variantId(ti, v)]!)) });
-      }
-      for (let m = 1; m < 15; m++) {
-        const name = `${dir}/tiles/${t.id}/edge_${String(m).padStart(2, '0')}.png`;
-        files.push({ name, data: await canvasBytes(toCanvas(set.tiles[overlayId(ti, m)]!)) });
+    for (const [i, t] of TERRAINS.entries()) {
+      files.push({ name: `${dir}/terrains/${t.id}.png`, data: await pngBytes(set.blocks[i]) });
+      if (isLiquid(i)) {
+        for (let f = 0; f < FRAMES; f++) {
+          files.push({ name: `${dir}/animation/${t.id}_${f}.png`, data: await pngBytes(getTile(set, liquidId(i, 0, f))) });
+        }
       }
     }
+    for (const [i, p] of PROPS.entries()) files.push({ name: `${dir}/props/${p.id}.png`, data: await pngBytes(set.props[i]) });
     const preview = document.createElement('canvas');
-    preview.width = width * size;
-    preview.height = height * size;
-    drawMap(preview.getContext('2d')!, tileCanvases(set), map, size, seed, 0);
-    files.push({ name: `${dir}/map_preview.png`, data: await canvasBytes(preview) });
+    preview.width = map.width * size;
+    preview.height = map.height * size;
+    drawMap(preview.getContext('2d')!, createArt(set), map, 0);
+    files.push({ name: `${dir}/map_preview.png`, data: await pngBytes(preview) });
   }
 
-  // runtime data for the demo: a script tag works from file:// (no fetch needed)
-  const demoSize = sizes.includes(32) ? 32 : sizes[0];
   const data = {
     tileset: { ...tilesetMeta(demoSize, extrude), image: `${demoSize}px/tileset.png` },
+    props: PROPS.map((p) => ({ id: p.id, w: p.w, h: p.h, solid: p.solid, image: `${demoSize}px/props/${p.id}.png` })),
     map: {
-      width,
-      height,
-      cells: Array.from({ length: height }, (_, y) =>
-        Array.from({ length: width }, (_, x) => cellTiles(map, x, y, seed).filter((id) => id >= 0)),
+      width: map.width,
+      height: map.height,
+      frames: Array.from({ length: FRAMES }, (_, f) =>
+        Array.from({ length: map.height }, (_, y) => Array.from({ length: map.width }, (_, x) => cellTiles(map, x, y, f))),
       ),
       collision: collisionGrid(map),
-      vertices: map,
+      objects: map.props,
+      vertices: map.vertices,
     },
   };
   files.push(
-    { name: 'map.json', data: JSON.stringify({ terrains: TERRAINS.map((t) => t.id), ...data.map }) },
+    { name: 'map.json', data: JSON.stringify({ terrains: TERRAINS.map((t) => t.id), props: PROPS.map((p) => p.id), width: map.width, height: map.height, vertices: map.vertices, objects: map.props, collision: data.map.collision }) },
     { name: 'data.js', data: `window.GAME_DATA = ${JSON.stringify(data)};\n` },
     { name: 'demo.html', data: demoHtml },
     { name: 'README.md', data: readme },
   );
   return new Blob([createZip(files)], { type: 'application/zip' });
 }
-
-

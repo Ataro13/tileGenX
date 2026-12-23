@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const DIST = path.join(__dirname, '..', 'dist');
 const smokeTest = process.env.TILEFORGE_SMOKE_TEST;
 
-// A real origin instead of file://, so canvas can read the textures.
+// A real origin instead of file://.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
@@ -30,7 +30,7 @@ function createWindow() {
   return window;
 }
 
-/** Used by CI: checks that the packaged app renders and can read its textures. */
+/** Used by CI: checks that the packaged app renders and draws tiles. */
 async function runSmokeTest(window) {
   const finish = (code, message) => {
     fs.writeFileSync(smokeTest, message);
@@ -42,17 +42,12 @@ async function runSmokeTest(window) {
     try {
       const result = await window.webContents.executeJavaScript(`(async () => {
         await new Promise((r) => setTimeout(r, 1500));
-        const image = new Image();
-        image.src = 'textures/grass.png';
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 8;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(image, 0, 0, 8, 8);
-        ctx.getImageData(0, 0, 8, 8);
+        const canvas = document.querySelector('canvas');
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        if (!data.some((v, i) => i % 4 === 3 && v > 0)) throw new Error('tiles were not drawn');
         const title = document.querySelector('h1')?.textContent;
         if (title !== 'TileForge') throw new Error('UI did not render');
-        return 'ok: UI rendered, textures readable';
+        return 'ok: UI rendered, tiles drawn';
       })()`);
       finish(0, result);
     } catch (error) {

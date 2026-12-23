@@ -1,239 +1,246 @@
-/** Atlas layout, autotiling and engine metadata. No DOM dependencies. */
-import {
-  VARIANT_COUNT,
-  createPixels,
-  hash,
-  renderOverlay,
-  renderTile,
-  type Pixels,
-  type TileSize,
-} from './generator';
-import { TERRAINS } from './terrains';
+/** Atlas layout, map model and autotiling. No DOM. */
+import { blit, createPixels, crop, hash, noise, scale2x, type Pixels, type TileSize } from './core';
+import { makeMask, paintOverlay, paintShore, upscaleTile, type Mask } from './autotile';
+import { PROPS, renderProp } from './props';
+import { TERRAINS, isLiquid, terrainIndex } from './terrains';
+import { FRAMES, paintBlock } from './textures';
 
-export const COLUMNS = 16;
-export const ROWS = TERRAINS.length * 2;
-export const FRAME_MS = 220;
+export { FRAMES };
+export const BLOCK = 4; // a terrain texture spans BLOCK x BLOCK tiles
+export const POSITIONS = BLOCK * BLOCK;
+export const PER_TERRAIN = 256;
+export const COLUMNS = 64;
+export const FRAME_MS = 170;
 
-/** Row 2t: 16 overlay masks. Row 2t+1: variants (water: animation frames). */
-export const overlayId = (terrain: number, mask: number) => terrain * 2 * COLUMNS + mask;
-export const variantId = (terrain: number, variant: number) => (terrain * 2 + 1) * COLUMNS + variant;
+/**
+ * Every terrain owns 256 consecutive ids.
+ * Land:   position (0..15) * 16 + corner mask.  Mask 15 is the full tile.
+ * Liquid: frame * 16 + position (0..127), then 128 + frame * 16 + land mask (shore).
+ */
+export const landId = (t: number, position: number, mask: number) => t * PER_TERRAIN + position * 16 + mask;
+export const liquidId = (t: number, position: number, frame: number) => t * PER_TERRAIN + frame * 16 + position;
+export const shoreId = (t: number, mask: number, frame: number) => t * PER_TERRAIN + 128 + frame * 16 + mask;
+export const fillId = (t: number, position: number) => (isLiquid(t) ? liquidId(t, position, 0) : landId(t, position, 15));
+
+export const rows = () => Math.ceil((TERRAINS.length * PER_TERRAIN) / COLUMNS);
 
 export interface Tileset {
   size: TileSize;
   seed: number;
-  /** indexed by atlas tile id; empty slots are undefined */
-  tiles: Array<Pixels | undefined>;
+  /** all tiles without extrusion, COLUMNS wide */
+  atlas: Pixels;
+  /** one seamless BLOCK x BLOCK texture per terrain */
+  blocks: Pixels[];
+  props: Pixels[];
 }
 
-export function buildTileset(size: TileSize, seed: number): Tileset {
-  const tiles: Array<Pixels | undefined> = new Array(COLUMNS * ROWS);
+export const tileRect = (id: number, size: number, extrude = 0) => ({
+  x: (id % COLUMNS) * (size + extrude * 2) + extrude,
+  y: Math.floor(id / COLUMNS) * (size + extrude * 2) + extrude,
+});
+
+export const getTile = (set: Tileset, id: number) => {
+  const { x, y } = tileRect(id, set.size);
+  return crop(set.atlas, x, y, set.size, set.size);
+};
+
+const nativeSize = (size: TileSize) => (size === 16 ? 16 : 32);
+const terrainSeed = (seed: number, t: number) => seed + t * 1009;
+
+function makeMasks(px: number, seed: number): Mask[] {
+  return Array.from({ length: 16 }, (_, m) => makeMask(m, px, seed + 5));
+}
+
+/** `only` limits the work to some terrains (their tiles stay at the usual ids). */
+export function buildTileset(size: TileSize, seed: number, only?: number[]): Tileset {
+  const px = nativeSize(size);
+  const atlas = createPixels(COLUMNS * size, rows() * size);
+  const masks = makeMasks(px, seed);
+  const blocks: Pixels[] = [];
+  const place = (id: number, tile: Pixels) => {
+    const { x, y } = tileRect(id, size);
+    blit(atlas, tile, x, y);
+  };
+
+  // shore lines do not depend on the liquid texture, so compute them once per kind
+  const shores = new Map<string, Pixels[]>();
+
   TERRAINS.forEach((t, ti) => {
-    for (let v = 0; v < VARIANT_COUNT; v++) tiles[variantId(ti, v)] = renderTile(t, size, seed, v);
-    const full = tiles[variantId(ti, 0)]!;
-    for (let m = 0; m < 16; m++) tiles[overlayId(ti, m)] = renderOverlay(t, size, seed, m, full);
-  });
-  return { size, seed, tiles };
-}
-
-/** Packs the atlas. `extrude` repeats border pixels to stop texture bleeding. */
-export function buildAtlas(set: Tileset, extrude: number): Pixels {
-  const { size } = set;
-  const cell = size + extrude * 2;
-  const atlas = createPixels(COLUMNS * cell, ROWS * cell);
-  set.tiles.forEach((tile, id) => {
-    if (!tile) return;
-    const ox = (id % COLUMNS) * cell;
-    const oy = Math.floor(id / COLUMNS) * cell;
-    for (let y = 0; y < cell; y++) {
-      for (let x = 0; x < cell; x++) {
-        const sx = Math.min(size - 1, Math.max(0, x - extrude));
-        const sy = Math.min(size - 1, Math.max(0, y - extrude));
-        const s = (sy * size + sx) * 4;
-        atlas.data.set(tile.data.subarray(s, s + 4), ((oy + y) * atlas.width + ox + x) * 4);
+    if (only && !only.includes(ti)) return;
+    const s = terrainSeed(seed, ti);
+    const frames = isLiquid(ti) ? FRAMES : 1;
+    for (let f = 0; f < frames; f++) {
+      const native = paintBlock(t, px, BLOCK, s, f);
+      const block = size === 64 ? scale2x(native, true) : native;
+      if (f === 0) blocks[ti] = block;
+      for (let p = 0; p < POSITIONS; p++) {
+        const bx = p % BLOCK;
+        const by = Math.floor(p / BLOCK);
+        if (isLiquid(ti)) place(liquidId(ti, p, f), crop(block, bx * size, by * size, size, size));
+        else {
+          place(landId(ti, p, 15), crop(block, bx * size, by * size, size, size));
+          for (let m = 1; m < 15; m++) {
+            place(landId(ti, p, m), upscaleTile(paintOverlay(t, native, bx * px, by * px, masks[m], s), size));
+          }
+        }
       }
     }
+    if (isLiquid(ti)) {
+      let shore = shores.get(t.kind);
+      if (!shore) {
+        shore = [];
+        for (let f = 0; f < FRAMES; f++) for (let m = 1; m < 15; m++) shore[f * 16 + m] = upscaleTile(paintShore(t, masks[m], f), size);
+        shores.set(t.kind, shore);
+      }
+      shore.forEach((tile, i) => place(shoreId(ti, i % 16, Math.floor(i / 16)), tile));
+    }
   });
-  return atlas;
+
+  return { size, seed, atlas, blocks, props: PROPS.map((p) => renderProp(p, size, seed)) };
 }
 
-// ---------------------------------------------------------------------------
-// Map: terrain is stored on cell corners, shape (height + 1) x (width + 1)
-// ---------------------------------------------------------------------------
-
-export type Vertices = number[][];
-
-export function createMap(width: number, height: number, fill: number): Vertices {
-  return Array.from({ length: height + 1 }, () => new Array<number>(width + 1).fill(fill));
+/**
+ * Compact sheet for hand painting in Tiled / Godot: one row per terrain,
+ * 16 corner masks, built from a single seamless tile.
+ */
+export function buildAutotileSheet(size: TileSize, seed: number): Pixels {
+  const px = nativeSize(size);
+  const sheet = createPixels(16 * size, TERRAINS.length * size);
+  const masks = makeMasks(px, seed);
+  TERRAINS.forEach((t, ti) => {
+    const s = terrainSeed(seed, ti);
+    const native = paintBlock(t, px, 1, s);
+    for (let m = 1; m < 16; m++) {
+      blit(sheet, upscaleTile(paintOverlay(t, native, 0, 0, masks[m], s), size), m * size, ti * size);
+    }
+  });
+  return sheet;
 }
 
-export function randomMap(width: number, height: number, seed: number): Vertices {
-  const value = (x: number, y: number, s: number, scale: number) => {
-    const gx = x / scale, gy = y / scale;
-    const x0 = Math.floor(gx), y0 = Math.floor(gy);
-    const fx = gx - x0, fy = gy - y0;
-    const a = hash(x0, y0, s) + (hash(x0 + 1, y0, s) - hash(x0, y0, s)) * fx;
-    const b = hash(x0, y0 + 1, s) + (hash(x0 + 1, y0 + 1, s) - hash(x0, y0 + 1, s)) * fx;
-    return a + (b - a) * fy;
-  };
-  return createMap(width, height, 0).map((row, y) =>
-    row.map((_, x) => {
-      const h = value(x, y, seed, 6) * 0.75 + value(x, y, seed + 1, 3) * 0.25;
-      if (h < 0.34) return 0; // water
-      if (h < 0.42) return 1; // sand
-      if (value(x, y, seed + 2, 4) > 0.7) return 2; // dirt
-      if (h > 0.72) return value(x, y, seed + 3, 5) > 0.5 ? 5 : 4; // snow / stone
-      return 3; // grass
-    }),
-  );
-}
-
-/** Tiles to draw for one cell, one slot per terrain layer (-1 = nothing). Slot 0 is the ground. */
-export function cellTiles(map: Vertices, x: number, y: number, seed: number): number[] {
-  const corners = [map[y][x], map[y][x + 1], map[y + 1][x], map[y + 1][x + 1]];
-  const low = Math.min(...corners);
-  const layers = new Array<number>(TERRAINS.length).fill(-1);
-  const uniform = corners.every((c) => c === low);
-  const r = hash(x, y, seed + 77);
-  const variant = uniform && low !== 0 && r > 0.72 ? 1 + Math.floor(((r - 0.72) / 0.28) * (VARIANT_COUNT - 1)) : 0;
-  layers[0] = variantId(low, variant);
-  for (let t = low + 1; t < TERRAINS.length; t++) {
-    if (!corners.includes(t)) continue;
-    const mask = corners.reduce((m, c, i) => (c >= t ? m | (1 << i) : m), 0);
-    layers[t] = overlayId(t, mask);
-  }
-  return layers;
-}
-
-/** A cell is blocked if two or more of its corners are not walkable. */
-export function collisionGrid(map: Vertices): number[][] {
-  return map.slice(1).map((_, y) =>
-    map[0].slice(1).map((_, x) => {
-      const corners = [map[y][x], map[y][x + 1], map[y + 1][x], map[y + 1][x + 1]];
-      return corners.filter((c) => !TERRAINS[c].walkable).length >= 2 ? 1 : 0;
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Engine metadata: own JSON + Tiled (.tsx / .tmj)
-// ---------------------------------------------------------------------------
-
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-
-export function tilesetMeta(size: TileSize, extrude: number) {
-  return {
-    image: 'tileset.png',
-    tileSize: size,
-    columns: COLUMNS,
-    rows: ROWS,
-    margin: extrude,
-    spacing: extrude * 2,
-    frameMs: FRAME_MS,
-    maskBits: { topLeft: 1, topRight: 2, bottomLeft: 4, bottomRight: 8 },
-    terrains: TERRAINS.map((t, i) => ({
-      id: t.id,
-      priority: i,
-      walkable: t.walkable,
-      speed: t.speed,
-      overlay: range(16).map((m) => overlayId(i, m)),
-      variants: t.id === 'water' ? [variantId(i, 0)] : range(VARIANT_COUNT).map((v) => variantId(i, v)),
-      animation: t.id === 'water' ? range(VARIANT_COUNT).map((v) => variantId(i, v)) : null,
-    })),
-  };
-}
-
-export function tiledTileset(size: TileSize, extrude: number) {
-  const water = variantId(0, 0);
+export function extrudeAtlas(set: Tileset, extrude: number): Pixels {
+  if (extrude === 0) return set.atlas;
+  const { size } = set;
   const cell = size + extrude * 2;
-  return {
-    name: `ground_${size}`,
-    image: 'tileset.png',
-    imagewidth: COLUMNS * cell,
-    imageheight: ROWS * cell,
-    tilewidth: size,
-    tileheight: size,
-    margin: extrude,
-    spacing: extrude * 2,
-    columns: COLUMNS,
-    tilecount: COLUMNS * ROWS,
-    tiles: [
-      { id: water, animation: range(VARIANT_COUNT).map((v) => ({ tileid: water + v, duration: FRAME_MS })) },
-    ],
-    wangsets: TERRAINS.map((t, i) => {
-      const wang = (tileid: number, m: number) => {
-        const c = (bit: number) => (m & bit ? 2 : 1);
-        // Tiled order: top, top-right, right, bottom-right, bottom, bottom-left, left, top-left
-        return { tileid, wangid: [0, c(2), 0, c(8), 0, c(4), 0, c(1)] };
-      };
-      return {
-        name: t.id,
-        type: 'corner',
-        tile: -1,
-        colors: [
-          { name: 'empty', color: '#000000', probability: 1, tile: -1 },
-          { name: t.id, color: t.shades[1], probability: 1, tile: -1 },
-        ],
-        wangtiles: [
-          ...range(16).map((m) => wang(overlayId(i, m), m)),
-          ...range(t.id === 'water' ? 1 : VARIANT_COUNT).map((v) => wang(variantId(i, v), 15)),
-        ],
-      };
-    }),
-  };
+  const out = createPixels(COLUMNS * cell, rows() * cell);
+  const src = new Uint32Array(set.atlas.data.buffer);
+  const dst = new Uint32Array(out.data.buffer);
+  for (let id = 0; id < TERRAINS.length * PER_TERRAIN; id++) {
+    const from = tileRect(id, size);
+    const to = tileRect(id, size, extrude);
+    for (let y = -extrude; y < size + extrude; y++) {
+      for (let x = -extrude; x < size + extrude; x++) {
+        const sx = from.x + Math.min(size - 1, Math.max(0, x));
+        const sy = from.y + Math.min(size - 1, Math.max(0, y));
+        dst[(to.y + y) * out.width + to.x + x] = src[sy * set.atlas.width + sx];
+      }
+    }
+  }
+  return out;
 }
 
-export function tiledTsx(size: TileSize, extrude: number): string {
-  const s = tiledTileset(size, extrude);
-  const wangsets = s.wangsets
-    .map(
-      (w) =>
-        `  <wangset name="${w.name}" type="corner" tile="-1">\n` +
-        w.colors.map((c) => `   <wangcolor name="${c.name}" color="${c.color}" tile="-1" probability="1"/>\n`).join('') +
-        w.wangtiles.map((t) => `   <wangtile tileid="${t.tileid}" wangid="${t.wangid.join(',')}"/>\n`).join('') +
-        '  </wangset>\n',
-    )
-    .join('');
-  const tiles = s.tiles
-    .map(
-      (t) =>
-        ` <tile id="${t.id}">\n  <animation>\n` +
-        t.animation.map((f) => `   <frame tileid="${f.tileid}" duration="${f.duration}"/>\n`).join('') +
-        '  </animation>\n </tile>\n',
-    )
-    .join('');
-  return (
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    `<tileset version="1.10" name="${s.name}" tilewidth="${size}" tileheight="${size}" spacing="${s.spacing}" margin="${s.margin}" tilecount="${s.tilecount}" columns="${s.columns}">\n` +
-    ` <image source="tileset.png" width="${s.imagewidth}" height="${s.imageheight}"/>\n` +
-    tiles +
-    ` <wangsets>\n${wangsets} </wangsets>\n</tileset>\n`
+// ---------------------------------------------------------------------------
+// Map: terrain lives on cell corners, props on cells
+// ---------------------------------------------------------------------------
+
+export interface GameMap {
+  width: number;
+  height: number;
+  vertices: number[][];
+  /** prop index or -1 */
+  props: number[][];
+}
+
+const grid = (w: number, h: number, v: number) => Array.from({ length: h }, () => new Array<number>(w).fill(v));
+
+export function createMap(width: number, height: number, fill: number): GameMap {
+  return { width, height, vertices: grid(width + 1, height + 1, fill), props: grid(width, height, -1) };
+}
+
+export function corners(map: GameMap, x: number, y: number) {
+  return [map.vertices[y][x], map.vertices[y][x + 1], map.vertices[y + 1][x], map.vertices[y + 1][x + 1]];
+}
+
+export function scatterProps(map: GameMap, seed: number): GameMap {
+  const next = { ...map, props: grid(map.width, map.height, -1) };
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const c = corners(map, x, y);
+      if (c.some((v) => v !== c[0])) continue;
+      const id = TERRAINS[c[0]].id;
+      const options = PROPS.map((p, i) => ({ i, p })).filter(({ p }) => p.weight > 0 && p.on.includes(id));
+      const density = id === 'forest' ? 0.4 : id === 'water' ? 0.06 : 0.17;
+      if (!options.length || hash(x, y, seed + 40) > density) continue;
+      let r = hash(x, y, seed + 41) * options.reduce((n, o) => n + o.p.weight, 0);
+      next.props[y][x] = (options.find((o) => (r -= o.p.weight) <= 0) ?? options[0]).i;
+    }
+  }
+  return next;
+}
+
+export type Biome = 'valley' | 'autumn' | 'winter' | 'desert';
+
+export function randomMap(width: number, height: number, seed: number, biome: Biome = 'valley'): GameMap {
+  const map = createMap(width, height, 0);
+  const value = (x: number, y: number, s: number, scale: number) => noise(x / scale / 64, y / scale / 64, 64, seed + s);
+  const palette = {
+    valley: { shore: 'sand', main: 'grass', alt: 'meadow', woods: 'forest', high: 'rock', extra: 'sakura', liquid: 'water' },
+    autumn: { shore: 'dirt', main: 'autumn', alt: 'grass', woods: 'forest', high: 'gravel', extra: 'mud', liquid: 'water' },
+    winter: { shore: 'ice', main: 'snow', alt: 'snow', woods: 'gravel', high: 'rock', extra: 'ice', liquid: 'water' },
+    desert: { shore: 'sand', main: 'sand', alt: 'clay', woods: 'dirt', high: 'rock', extra: 'gravel', liquid: 'water' },
+  }[biome];
+  const t = (id: string) => terrainIndex(id);
+  const road = Math.floor(height * (0.35 + hash(1, 2, seed) * 0.3));
+  map.vertices = map.vertices.map((row, y) =>
+    row.map((_, x) => {
+      const h = value(x, y, 1, 9) * 0.72 + value(x, y, 2, 4) * 0.28;
+      if (h < 0.36) return t(palette.liquid);
+      if (h < 0.42) return t(palette.shore);
+      const bend = Math.round((value(x, 0, 3, 6) - 0.5) * 6);
+      if (Math.abs(y - road - bend) < 1) return t('path');
+      if (h > 0.73) return t(palette.high);
+      if (value(x, y, 4, 6) > 0.67) return t(palette.woods);
+      if (value(x, y, 5, 5) > 0.66) return t(palette.alt);
+      if (value(x, y, 6, 5) > 0.76) return t(palette.extra);
+      return t(palette.main);
+    }),
+  );
+  return scatterProps(map, seed);
+}
+
+/** Tile ids of one cell from bottom to top. `frame` animates liquids. */
+export function cellTiles(map: GameMap, x: number, y: number, frame = 0): number[] {
+  const position = (y % BLOCK) * BLOCK + (x % BLOCK);
+  let c = corners(map, x, y);
+  // where water meets lava the lava corners cool down into rock
+  const water = terrainIndex('water');
+  const lava = terrainIndex('lava');
+  if (c.includes(water) && c.includes(lava)) c = c.map((v) => (v === lava ? terrainIndex('rock') : v));
+  const low = Math.min(...c);
+  const maskAbove = (t: number) => c.reduce((m, v, i) => (v >= t ? m | (1 << i) : m), 0);
+  const out: number[] = [];
+  if (isLiquid(low)) {
+    out.push(liquidId(low, position, frame));
+    const land = maskAbove(low + 1);
+    if (land > 0 && land < 15) out.push(shoreId(low, land, frame));
+  } else out.push(landId(low, position, 15));
+  for (let t = low + 1; t < TERRAINS.length; t++) if (c.includes(t)) out.push(landId(t, position, maskAbove(t)));
+  return out;
+}
+
+/** Blocked by a solid prop, or by two or more unwalkable corners. */
+export function collisionGrid(map: GameMap): number[][] {
+  return grid(map.width, map.height, 0).map((row, y) =>
+    row.map((_, x) => {
+      const prop = map.props[y][x];
+      if (prop >= 0 && PROPS[prop].solid) return 1;
+      return corners(map, x, y).filter((c) => !TERRAINS[c].walkable).length >= 2 ? 1 : 0;
+    }),
   );
 }
 
-export function tiledMap(map: Vertices, size: TileSize, extrude: number, seed: number) {
-  const height = map.length - 1;
-  const width = map[0].length - 1;
-  const cells = range(width * height).map((i) => cellTiles(map, i % width, Math.floor(i / width), seed));
-  const layer = (id: number, name: string, data: number[]) => ({
-    id, name, data, width, height, type: 'tilelayer', x: 0, y: 0, opacity: 1, visible: true,
-  });
-  return {
-    type: 'map',
-    version: '1.10',
-    orientation: 'orthogonal',
-    renderorder: 'right-down',
-    infinite: false,
-    width,
-    height,
-    tilewidth: size,
-    tileheight: size,
-    nextlayerid: TERRAINS.length + 2,
-    nextobjectid: 1,
-    tilesets: [{ firstgid: 1, ...tiledTileset(size, extrude) }],
-    layers: [
-      ...TERRAINS.map((t, i) => layer(i + 1, i === 0 ? 'ground' : t.id, cells.map((c) => c[i] + 1))),
-      // hidden collision layer: any non-zero cell is blocked
-      { ...layer(TERRAINS.length + 1, 'collision', collisionGrid(map).flat().map((b) => (b ? variantId(0, 0) + 1 : 0))), visible: false },
-    ],
-  };
+/** Top-left pixel of a prop: centred on its cell, feet at the cell bottom. */
+export function propOrigin(prop: number, x: number, y: number, size: number) {
+  const p = PROPS[prop];
+  const k = size / 32;
+  return { x: Math.round((x + 0.5) * size - (p.w * k) / 2), y: Math.round((y + 1) * size - p.h * k + 2 * k) };
 }
