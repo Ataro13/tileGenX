@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8" />
+<title>Tile demo — WASD / стрелки</title>
+<body style="margin:0;background:#111;overflow:hidden">
+<canvas id="game"></canvas>
+<script src="data.js"></script>
+<script>
+  // Minimal engine core: tilemap rendering, animation, camera, collision.
+  const { tileset, map } = window.GAME_DATA;
+  const T = tileset.tileSize;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const atlas = new Image();
+  const water = tileset.terrains[0].animation;
+  const keys = {};
+  addEventListener('keydown', (e) => { keys[e.code] = true; });
+  addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  const blocked = (x, y) => {
+    const cx = Math.floor(x / T), cy = Math.floor(y / T);
+    return cx < 0 || cy < 0 || cx >= map.width || cy >= map.height || map.collision[cy][cx] === 1;
+  };
+  const spawn = () => {
+    for (let r = 0; r < Math.max(map.width, map.height); r++)
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++)
+          if (Math.abs(x - (map.width >> 1)) <= r && Math.abs(y - (map.height >> 1)) <= r && !map.collision[y][x])
+            return { x: (x + 0.5) * T, y: (y + 0.5) * T };
+    return { x: T / 2, y: T / 2 };
+  };
+  const player = spawn();
+
+  function drawTile(id, x, y) {
+    const cell = T + tileset.spacing;
+    ctx.drawImage(atlas,
+      tileset.margin + (id % tileset.columns) * cell, tileset.margin + Math.floor(id / tileset.columns) * cell,
+      T, T, x, y, T, T);
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    const dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+    const under = map.vertices[Math.round(player.y / T)]?.[Math.round(player.x / T)] ?? 3;
+    const step = (T * 5 * dt * (tileset.terrains[under].speed || 1)) / (Math.hypot(dx, dy) || 1);
+    if (!blocked(player.x + dx * step, player.y)) player.x += dx * step;
+    if (!blocked(player.x, player.y + dy * step)) player.y += dy * step;
+
+    const zoom = Math.max(1, Math.floor(64 / T) + 1);
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    ctx.imageSmoothingEnabled = false;
+    ctx.scale(zoom, zoom);
+    ctx.translate(Math.round(innerWidth / zoom / 2 - player.x), Math.round(innerHeight / zoom / 2 - player.y));
+    const anim = Math.floor(now / tileset.frameMs) % water.length;
+    for (let y = 0; y < map.height; y++)
+      for (let x = 0; x < map.width; x++)
+        for (const id of map.cells[y][x]) drawTile(id === water[0] ? water[anim] : id, x * T, y * T);
+    ctx.fillStyle = '#e0473c';
+    ctx.fillRect(Math.round(player.x - T / 4), Math.round(player.y - T / 4), T / 2, T / 2);
+    requestAnimationFrame(frame);
+  }
+  atlas.onload = () => requestAnimationFrame(frame);
+  atlas.src = tileset.image;
+</script>
+</body>
+</html>

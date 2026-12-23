@@ -354,6 +354,10 @@ export function generateGroundTexture(
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
+  // All shapes are laid out on a 512 px logical grid and scaled to the output,
+  // so every export size matches the preview exactly.
+  ctx.scale(size / 512, size / 512);
+  size = 512;
   const rng = mulberry32(seed);
   const u = size / 512;
   const area = u * u;
@@ -474,11 +478,11 @@ export async function analyzeSeam(src: string): Promise<SeamReport> {
 }
 
 export function seamGrade(score: number): string {
-  if (score >= 95) return 'Perfect seam';
-  if (score >= 85) return 'Great seam';
-  if (score >= 70) return 'Good seam';
-  if (score >= 50) return 'Noticeable seam';
-  return 'Visible seam';
+  if (score >= 95) return 'Идеальный шов';
+  if (score >= 85) return 'Отличный шов';
+  if (score >= 70) return 'Хороший шов';
+  if (score >= 50) return 'Заметный шов';
+  return 'Явный шов';
 }
 
 /** Quantize the image into its dominant flat colors (cheerful cel palette). */

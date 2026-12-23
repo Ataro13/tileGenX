@@ -1,42 +1,11 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
-}
-
 body {
-  @apply bg-[#fff6e3] text-slate-800 antialiased;
+  @apply bg-slate-950 font-sans text-slate-100 antialiased;
+  color-scheme: dark;
 }
 
-/* Subtle polka-dot paper backdrop */
-.bg-dots {
-  background-image: radial-gradient(rgba(30, 41, 59, 0.09) 1.5px, transparent 1.5px);
-  background-size: 22px 22px;
-}
-
-/* Chunky cartoon drop shadows */
-.shadow-chunky {
-  box-shadow: 5px 5px 0 #1e293b;
-}
-.shadow-chunky-sm {
-  box-shadow: 3px 3px 0 #1e293b;
-}
-.shadow-chunky-lg {
-  box-shadow: 8px 8px 0 #1e293b;
-}
-
-input[type="range"] {
-  accent-color: #16a34a;
-  height: 1.25rem;
-}
-
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-input[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: #34d399;
 }
