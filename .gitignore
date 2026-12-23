@@ -4,3 +4,6 @@ dist/
 *.log
 .DS_Store
 release/
+
+# large AI-generated originals; processed sprites live in src/assets (see scripts/prepare_art.py)
+art/

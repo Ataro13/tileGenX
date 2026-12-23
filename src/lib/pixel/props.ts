@@ -2,6 +2,8 @@
  * Procedural pixel-art props (3/4 view). Shapes are described in 32 px tile units;
  * 16 px renders them at half scale, 64 px upscales the 32 px art.
  */
+import { sprite } from '../sprites';
+import { grade, type Mood } from './grade';
 import { createPixels, hash, mix, noise, put, rgb, scale2x, type Pixels, type TileSize } from './core';
 
 type Ramp = [string, string, string, string];
@@ -176,7 +178,7 @@ function mushroom(p: Painter, cap: Ramp, spots: boolean) {
 export interface Prop {
   id: string;
   name: string;
-  group: 'Деревья' | 'Растения' | 'Камни' | 'Ферма' | 'Декор';
+  group: 'Дома' | 'Деревья' | 'Растения' | 'Камни' | 'Ферма' | 'Декор';
   /** size in 32 px tile units */
   w: number;
   h: number;
@@ -184,7 +186,11 @@ export interface Prop {
   /** terrain ids where random scattering may place it */
   on: string[];
   weight: number;
-  draw: (p: Painter) => void;
+  draw?: (p: Painter) => void;
+  /** name of a bundled sprite, used instead of `draw` */
+  sprite?: string;
+  /** blocked area in cells, bottom-centred on the prop's cell */
+  foot?: [number, number];
   shadow?: [number, number, number];
 }
 
@@ -197,14 +203,24 @@ const item = (
   draw: (p: Painter) => void, shadow: [number, number, number] | undefined = [16, 28, 11], w = 32, h = 32,
 ): Prop => ({ id, name, group, w, h, solid, on, weight, draw, shadow });
 
+const art = (
+  id: string, name: string, group: Prop['group'], w: number, h: number, on: string[], weight: number,
+  foot: [number, number] = [1, 1],
+): Prop => ({ id, name, group, w, h, solid: true, on, weight, sprite: id, foot });
+
 export const PROPS: Prop[] = [
-  tree('oak', 'Дуб', GREEN, 3, (p) => broadleaf(p, LEAF)),
+  art('oak', 'Дуб', 'Деревья', 80, 96, ['grass', 'meadow'], 4),
+  art('blossom', 'Цветущая ива', 'Деревья', 98, 104, ['sakura'], 3),
+  art('pine', 'Ель', 'Деревья', 66, 100, ['forest', 'grass'], 3),
+  art('dead_tree', 'Сухое дерево', 'Деревья', 62, 88, ['mud', 'clay'], 1),
+  art('cottage', 'Домик с крышей из листьев', 'Дома', 146, 140, [], 0, [4, 2]),
+  art('hill_house', 'Дом в холме', 'Дома', 182, 128, [], 0, [5, 2]),
+  art('spooky_house', 'Лавка ведьмы', 'Дома', 128, 168, [], 0, [4, 2]),
+  art('stall', 'Торговая лавка', 'Дома', 90, 104, [], 0, [2, 2]),
   tree('apple', 'Яблоня', GREEN, 1, (p) => broadleaf(p, LEAF, '#e0473c')),
   tree('dark_oak', 'Лесной дуб', ['forest'], 6, (p) => broadleaf(p, DARK_LEAF)),
   tree('autumn_tree', 'Осеннее дерево', ['autumn'], 5, (p) => broadleaf(p, AUTUMN)),
   tree('gold_tree', 'Золотое дерево', ['autumn'], 2, (p) => broadleaf(p, GOLD)),
-  tree('sakura_tree', 'Сакура', ['sakura'], 5, (p) => broadleaf(p, PINK)),
-  tree('pine', 'Ель', ['forest', 'grass'], 3, (p) => conifer(p, DARK_LEAF, false), 40),
   tree('snow_pine', 'Заснеженная ель', ['snow'], 6, (p) => conifer(p, DARK_LEAF, true), 40),
   tree('palm', 'Пальма', ['sand'], 1.5, (p) => {
     for (let i = 0; i < 9; i++) p.trunk(27 - i * 0.9 - (i * i) / 14, 56 - i * 4.5, 61 - i * 4.5, 5, 7, WOOD);
@@ -218,10 +234,6 @@ export const PROPS: Prop[] = [
     }
     p.ball(14, 23, 3, 3, WOOD);
     p.ball(20, 23, 3, 3, WOOD);
-  }),
-  tree('dead_tree', 'Сухое дерево', ['mud', 'clay'], 1, (p) => {
-    p.trunk(24, 30, 61, 6, 10, WOOD);
-    for (const [a, b, c, d, w] of [[24, 34, 12, 20, 4], [24, 32, 34, 14, 4], [14, 23, 8, 24, 2], [32, 18, 40, 20, 2], [23, 32, 22, 6, 3], [22, 14, 16, 8, 2]]) p.line(a, b, c, d, w, WOOD[1]);
   }),
 
   item('bush', 'Куст', 'Растения', true, [...GREEN, 'forest'], 3, (p) => {
@@ -358,10 +370,12 @@ export const PROPS: Prop[] = [
   }, [16, 45, 13], 32, 48),
 ];
 
-export function renderProp(prop: Prop, size: TileSize, seed: number): Pixels {
+export function renderProp(prop: Prop, size: TileSize, seed: number, mood: Mood = 'day'): Pixels {
+  // the witch shop is already painted as a night scene
+  if (prop.sprite) return grade(sprite(prop.sprite, size), prop.sprite === 'spooky_house' && mood === 'night' ? 'day' : mood, /house|cottage|stall/.test(prop.sprite));
   const k = size === 16 ? 0.5 : 1;
   const painter = new Painter(prop.w, prop.h, k, seed + prop.id.length * 131);
-  prop.draw(painter);
+  prop.draw!(painter);
   const img = painter.finish(prop.shadow);
-  return size === 64 ? scale2x(img, false) : img;
+  return grade(size === 64 ? scale2x(img, false) : img, mood, true);
 }

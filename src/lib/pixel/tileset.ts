@@ -1,6 +1,7 @@
 /** Atlas layout, map model and autotiling. No DOM. */
 import { blit, createPixels, crop, hash, noise, scale2x, type Pixels, type TileSize } from './core';
 import { makeMask, paintOverlay, paintShore, upscaleTile, type Mask } from './autotile';
+import { grade, type Mood } from './grade';
 import { PROPS, renderProp } from './props';
 import { TERRAINS, isLiquid, terrainIndex } from './terrains';
 import { FRAMES, paintBlock } from './textures';
@@ -27,6 +28,7 @@ export const rows = () => Math.ceil((TERRAINS.length * PER_TERRAIN) / COLUMNS);
 export interface Tileset {
   size: TileSize;
   seed: number;
+  mood: Mood;
   /** all tiles without extrusion, COLUMNS wide */
   atlas: Pixels;
   /** one seamless BLOCK x BLOCK texture per terrain */
@@ -52,7 +54,7 @@ function makeMasks(px: number, seed: number): Mask[] {
 }
 
 /** `only` limits the work to some terrains (their tiles stay at the usual ids). */
-export function buildTileset(size: TileSize, seed: number, only?: number[]): Tileset {
+export function buildTileset(size: TileSize, seed: number, only?: number[], mood: Mood = 'day'): Tileset {
   const px = nativeSize(size);
   const atlas = createPixels(COLUMNS * size, rows() * size);
   const masks = makeMasks(px, seed);
@@ -96,14 +98,16 @@ export function buildTileset(size: TileSize, seed: number, only?: number[]): Til
     }
   });
 
-  return { size, seed, atlas, blocks, props: PROPS.map((p) => renderProp(p, size, seed)) };
+  grade(atlas, mood);
+  blocks.forEach((b) => grade(b, mood));
+  return { size, seed, mood, atlas, blocks, props: PROPS.map((p) => renderProp(p, size, seed, mood)) };
 }
 
 /**
  * Compact sheet for hand painting in Tiled / Godot: one row per terrain,
  * 16 corner masks, built from a single seamless tile.
  */
-export function buildAutotileSheet(size: TileSize, seed: number): Pixels {
+export function buildAutotileSheet(size: TileSize, seed: number, mood: Mood = 'day'): Pixels {
   const px = nativeSize(size);
   const sheet = createPixels(16 * size, TERRAINS.length * size);
   const masks = makeMasks(px, seed);
@@ -114,7 +118,7 @@ export function buildAutotileSheet(size: TileSize, seed: number): Pixels {
       blit(sheet, upscaleTile(paintOverlay(t, native, 0, 0, masks[m], s), size), m * size, ti * size);
     }
   });
-  return sheet;
+  return grade(sheet, mood);
 }
 
 export function extrudeAtlas(set: Tileset, extrude: number): Pixels {
@@ -204,7 +208,21 @@ export function randomMap(width: number, height: number, seed: number, biome: Bi
       return t(palette.main);
     }),
   );
-  return scatterProps(map, seed);
+  const out = scatterProps(map, seed);
+  const house = PROPS.findIndex((p) => p.id === (biome === 'autumn' ? 'spooky_house' : biome === 'desert' ? 'stall' : 'cottage'));
+  const main = t(palette.main);
+  // clear a spot near the road and put a house there
+  for (let tries = 0; tries < 200; tries++) {
+    const x = 3 + Math.floor(hash(tries, 7, seed) * (width - 7));
+    const y = 5 + Math.floor(hash(tries, 8, seed) * (height - 7));
+    const area = out.vertices.slice(y - 2, y + 3).flatMap((row) => row.slice(x - 2, x + 4));
+    if (area.some((v) => v === t(palette.liquid) || v === t(palette.high))) continue;
+    for (let j = y - 3; j <= y + 1; j++) for (let i = x - 2; i <= x + 3; i++) if (out.props[j]?.[i] !== undefined) out.props[j][i] = -1;
+    for (let j = y - 1; j <= y + 1; j++) for (let i = x - 2; i <= x + 3; i++) if (out.vertices[j][i] !== t('path')) out.vertices[j][i] = main;
+    out.props[y][x] = house;
+    break;
+  }
+  return out;
 }
 
 /** Tile ids of one cell from bottom to top. `frame` animates liquids. */
@@ -227,12 +245,24 @@ export function cellTiles(map: GameMap, x: number, y: number, frame = 0): number
   return out;
 }
 
+/** Large props (houses) block several cells around the one they stand on. */
+function blockedByProp(map: GameMap, x: number, y: number) {
+  for (let j = y; j <= Math.min(map.height - 1, y + 2); j++) {
+    for (let i = Math.max(0, x - 3); i <= Math.min(map.width - 1, x + 3); i++) {
+      const p = map.props[j][i] >= 0 ? PROPS[map.props[j][i]] : null;
+      if (!p?.solid) continue;
+      const [fw, fh] = p.foot ?? [1, 1];
+      if (j - y < fh && x >= i - Math.floor((fw - 1) / 2) && x <= i + Math.ceil((fw - 1) / 2)) return true;
+    }
+  }
+  return false;
+}
+
 /** Blocked by a solid prop, or by two or more unwalkable corners. */
 export function collisionGrid(map: GameMap): number[][] {
   return grid(map.width, map.height, 0).map((row, y) =>
     row.map((_, x) => {
-      const prop = map.props[y][x];
-      if (prop >= 0 && PROPS[prop].solid) return 1;
+      if (blockedByProp(map, x, y)) return 1;
       return corners(map, x, y).filter((c) => !TERRAINS[c].walkable).length >= 2 ? 1 : 0;
     }),
   );
@@ -242,5 +272,6 @@ export function collisionGrid(map: GameMap): number[][] {
 export function propOrigin(prop: number, x: number, y: number, size: number) {
   const p = PROPS[prop];
   const k = size / 32;
-  return { x: Math.round((x + 0.5) * size - (p.w * k) / 2), y: Math.round((y + 1) * size - p.h * k + 2 * k) };
+  const even = (p.foot?.[0] ?? 1) % 2 === 0 ? size / 2 : 0;
+  return { x: Math.round((x + 0.5) * size + even - (p.w * k) / 2), y: Math.round((y + 1) * size - p.h * k + 2 * k) };
 }

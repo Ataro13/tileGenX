@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8" />
+<title>Platformer demo — ←→ / A D, пробел</title>
+<body style="margin:0;background:#111;overflow:hidden">
+<canvas id="game"></canvas>
+<script src="runtime.js"></script>
+<script src="data.js"></script>
+<script>
+  const data = window.GAME;
+  const canvas = document.getElementById('game');
+  const fit = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+  addEventListener('resize', fit);
+  fit();
+  const load = (src) => new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+  Promise.all([load(data.atlas), load(data.hero), load(data.background), ...data.props.map((p) => load(p.image))])
+    .then(([atlas, hero, background, ...images]) => {
+      createGame(canvas, { ...data, atlas, hero, background, props: data.props.map((p, i) => ({ ...p, image: images[i] })) });
+    });
+</script>
+</body>
+</html>

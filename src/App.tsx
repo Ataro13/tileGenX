@@ -1,16 +1,20 @@
 import { useMemo, useRef, useState } from 'react';
 import { Download, LayoutGrid } from 'lucide-react';
 import MapEditor, { MAP_H, MAP_W } from './components/MapEditor';
+import PlatformerEditor, { LEVEL_H, LEVEL_W } from './components/PlatformerEditor';
 import TilesetPanel from './components/TilesetPanel';
 import { Button } from './components/ui';
 import { createArt, saveBlob } from './lib/pixel/canvas';
 import { TILE_SIZES, type TileSize } from './lib/pixel/core';
+import { MOODS, type Mood } from './lib/pixel/grade';
+import { randomLevel } from './lib/platformer/level';
 import { buildPack } from './lib/pixel/pack';
 import { buildTileset, randomMap } from './lib/pixel/tileset';
 
 const TABS = [
-  { id: 'tiles', name: 'Тайлсет' },
-  { id: 'map', name: 'Редактор карты' },
+  { id: 'tiles', name: 'Сверху: тайлы' },
+  { id: 'map', name: 'Сверху: карта' },
+  { id: 'platformer', name: 'Платформер' },
 ] as const;
 
 export default function App() {
@@ -20,10 +24,12 @@ export default function App() {
   const [extrude, setExtrude] = useState(1);
   const [packSizes, setPackSizes] = useState<TileSize[]>([...TILE_SIZES]);
   const [map, setMap] = useState(() => randomMap(MAP_W, MAP_H, 11));
+  const [mood, setMood] = useState<Mood>('day');
+  const [level, setLevel] = useState(() => randomLevel(LEVEL_W, LEVEL_H, 4));
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const art = useMemo(() => createArt(buildTileset(size, seed)), [size, seed]);
+  const art = useMemo(() => createArt(buildTileset(size, seed, undefined, mood)), [size, seed, mood]);
 
   const notify = (message: string) => {
     clearTimeout(toastTimer.current);
@@ -34,7 +40,7 @@ export default function App() {
   const downloadPack = async () => {
     setBusy(true);
     try {
-      saveBlob(await buildPack(packSizes, seed, extrude, map), 'tileforge_pack.zip');
+      saveBlob(await buildPack(packSizes, seed, extrude, map, mood), 'tileforge_pack.zip');
       notify('Пакет для движка сохранён');
     } catch (error) {
       console.error(error);
@@ -82,23 +88,33 @@ export default function App() {
           </label>
           <Button onClick={() => setSeed(Math.floor(Math.random() * 99999) + 1)}>Новый стиль</Button>
         </div>
-        <label
-          className="flex items-center gap-2 text-slate-400"
-          title="Повторяет крайние пиксели, чтобы в игре не появлялись щели"
-        >
-          Отступ (extrude)
-          <select
-            value={extrude}
-            onChange={(e) => setExtrude(Number(e.target.value))}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-slate-100"
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400">Палитра</span>
+          {MOODS.map((m) => (
+            <Button key={m.id} active={mood === m.id} onClick={() => setMood(m.id)}>
+              {m.name}
+            </Button>
+          ))}
+        </div>
+        {tab !== 'platformer' && (
+          <label
+            className="flex items-center gap-2 text-slate-400"
+            title="Повторяет крайние пиксели, чтобы в игре не появлялись щели"
           >
-            {[0, 1, 2].map((n) => (
-              <option key={n} value={n}>
-                {n} px
-              </option>
-            ))}
-          </select>
-        </label>
+            Отступ (extrude)
+            <select
+              value={extrude}
+              onChange={(e) => setExtrude(Number(e.target.value))}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-slate-100"
+            >
+              {[0, 1, 2].map((n) => (
+                <option key={n} value={n}>
+                  {n} px
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           <span className="text-slate-400">В пакете:</span>
           {TILE_SIZES.map((s) => (
@@ -111,12 +127,25 @@ export default function App() {
               {s}
             </label>
           ))}
-          <Button primary disabled={busy || packSizes.length === 0} onClick={downloadPack} className="flex items-center gap-2">
-            <Download className="h-4 w-4" /> {busy ? 'Собираю…' : 'Скачать пакет ZIP'}
-          </Button>
+          {tab !== 'platformer' && (
+            <Button primary disabled={busy || packSizes.length === 0} onClick={downloadPack} className="flex items-center gap-2">
+              <Download className="h-4 w-4" /> {busy ? 'Собираю…' : 'Скачать пакет ZIP'}
+            </Button>
+          )}
         </div>
       </div>
 
+      {tab === 'platformer' && (
+        <PlatformerEditor
+          size={size}
+          seed={seed}
+          mood={mood}
+          packSizes={packSizes}
+          level={level}
+          onChange={setLevel}
+          notify={notify}
+        />
+      )}
       {tab === 'tiles' && <TilesetPanel art={art} extrude={extrude} notify={notify} />}
       {tab === 'map' && <MapEditor art={art} map={map} onChange={setMap} notify={notify} />}
 

@@ -15,7 +15,7 @@ export default function TilesetPanel({ art, extrude, notify }: { art: Art; extru
   const [grid, setGrid] = useState(false);
   const preview = useRef<HTMLCanvasElement>(null);
   const { set } = art;
-  const { size, seed } = set;
+  const { size, seed, mood } = set;
   const liquid = isLiquid(terrain);
   const t = TERRAINS[terrain];
   const thumbs = useMemo(() => set.blocks.map((b) => toCanvas(b).toDataURL()), [set]);
@@ -57,11 +57,11 @@ export default function TilesetPanel({ art, extrude, notify }: { art: Art; extru
   };
 
   const downloadTexture = (s: TileSize) => {
-    const source = s === size ? set : buildTileset(s, seed, [terrain]);
+    const source = s === size ? set : buildTileset(s, seed, [terrain], mood);
     download(toCanvas(source.blocks[terrain]), `${t.id}_${s}px.png`);
   };
   const downloadTile = (s: TileSize) => {
-    const source = s === size ? set : buildTileset(s, seed, [terrain]);
+    const source = s === size ? set : buildTileset(s, seed, [terrain], mood);
     download(toCanvas(getTile(source, fillId(terrain, 0))), `${t.id}_tile_${s}x${s}.png`);
   };
 
@@ -111,7 +111,7 @@ export default function TilesetPanel({ art, extrude, notify }: { art: Art; extru
             <Button className="w-full" onClick={() => download(toCanvas(extrudeAtlas(set, extrude)), `tileset_${size}px.png`)}>
               Полный атлас {size} px
             </Button>
-            <Button className="mt-2 w-full" onClick={() => download(toCanvas(buildAutotileSheet(size, seed)), `autotile_${size}px.png`)}>
+            <Button className="mt-2 w-full" onClick={() => download(toCanvas(buildAutotileSheet(size, seed, mood)), `autotile_${size}px.png`)}>
               Набор переходов {size} px
             </Button>
           </Panel>
@@ -128,7 +128,7 @@ export default function TilesetPanel({ art, extrude, notify }: { art: Art; extru
       <Panel title={`Объекты · ${PROPS.length} · нажмите, чтобы скачать PNG ${size} px`}>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
           {PROPS.map((p, i) => (
-            <button key={p.id} onClick={() => download(toCanvas(renderProp(p, size, seed)), `${p.id}_${size}px.png`)}
+            <button key={p.id} onClick={() => download(toCanvas(renderProp(p, size, seed, mood)), `${p.id}_${size}px.png`)}
               className="flex flex-col items-center justify-end gap-1 rounded-lg border border-slate-800 bg-slate-800/50 p-2 hover:border-emerald-400">
               <img src={propUrls[i]} alt="" className="h-24 w-full object-contain object-bottom [image-rendering:pixelated]" />
               <span className="text-center text-xs text-slate-300">{p.name}</span>

@@ -129,7 +129,7 @@ export function tiledMap(map: GameMap, size: TileSize, extrude: number) {
     tilesets: [
       { firstgid: 1, ...tiledTileset(size, extrude) },
       {
-        firstgid: propsFirst, name: 'props', tilewidth: 48 * k, tileheight: 64 * k, tilecount: PROPS.length, columns: 0,
+        firstgid: propsFirst, name: 'props', tilewidth: Math.max(...PROPS.map((p) => p.w)) * k, tileheight: Math.max(...PROPS.map((p) => p.h)) * k, tilecount: PROPS.length, columns: 0,
         margin: 0, spacing: 0,
         tiles: PROPS.map((p, id) => ({ id, image: `props/${p.id}.png`, imagewidth: p.w * k, imageheight: p.h * k })),
       },

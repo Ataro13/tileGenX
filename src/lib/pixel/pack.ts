@@ -3,24 +3,26 @@ import { createArt, drawMap, pngBytes } from './canvas';
 import type { TileSize } from './core';
 import demoHtml from './pack-files/demo.html?raw';
 import readme from './pack-files/README.md?raw';
+import { grade, type Mood } from './grade';
+import { sprite } from '../sprites';
 import { PROPS } from './props';
 import { TERRAINS, isLiquid } from './terrains';
 import { autotileTsx, tiledMap, tiledTsx, tilesetMeta } from './tiled';
 import { FRAMES, buildAutotileSheet, buildTileset, cellTiles, collisionGrid, extrudeAtlas, getTile, liquidId, type GameMap } from './tileset';
 import { createZip } from './zip';
 
-export async function buildPack(sizes: readonly TileSize[], seed: number, extrude: number, map: GameMap) {
+export async function buildPack(sizes: readonly TileSize[], seed: number, extrude: number, map: GameMap, mood: Mood = 'day') {
   const files: Array<{ name: string; data: Uint8Array | string }> = [];
   const demoSize = sizes.includes(32) ? 32 : sizes[0];
 
   for (const size of sizes) {
-    const set = buildTileset(size, seed);
+    const set = buildTileset(size, seed, undefined, mood);
     const dir = `${size}px`;
     files.push(
       { name: `${dir}/tileset.png`, data: await pngBytes(extrudeAtlas(set, extrude)) },
       { name: `${dir}/tileset.json`, data: JSON.stringify(tilesetMeta(size, extrude), null, 2) },
       { name: `${dir}/tileset.tsx`, data: tiledTsx(size, extrude) },
-      { name: `${dir}/autotile.png`, data: await pngBytes(buildAutotileSheet(size, seed)) },
+      { name: `${dir}/autotile.png`, data: await pngBytes(buildAutotileSheet(size, seed, mood)) },
       { name: `${dir}/autotile.tsx`, data: autotileTsx(size) },
       { name: `${dir}/map.tmj`, data: JSON.stringify(tiledMap(map, size, extrude)) },
     );
@@ -40,9 +42,11 @@ export async function buildPack(sizes: readonly TileSize[], seed: number, extrud
     files.push({ name: `${dir}/map_preview.png`, data: await pngBytes(preview) });
   }
 
+  files.push({ name: `${demoSize}px/hero.png`, data: await pngBytes(grade(sprite('hero', demoSize), mood)) });
   const data = {
+    hero: `${demoSize}px/hero.png`,
     tileset: { ...tilesetMeta(demoSize, extrude), image: `${demoSize}px/tileset.png` },
-    props: PROPS.map((p) => ({ id: p.id, w: p.w, h: p.h, solid: p.solid, image: `${demoSize}px/props/${p.id}.png` })),
+    props: PROPS.map((p) => ({ id: p.id, w: p.w, h: p.h, solid: p.solid, foot: p.foot?.[0] ?? 1, image: `${demoSize}px/props/${p.id}.png` })),
     map: {
       width: map.width,
       height: map.height,
