@@ -101,6 +101,6 @@ jobs:
           kill $!
           SH
           timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" bash editor.sh
-          grep -E "EDITOR|ERROR" editor.log | head -8
+          echo "::notice title=editorlog::$(grep -A2 -E 'EDITOR|ERROR|WARNING' editor.log | head -30 | sed -z 's/%/%25/g; s/\n/%0A/g')"
           convert editor.jpg -crop 960x270+0+270 -quality 45 editor_b.jpg
-          base64 -w0 editor_b.jpg | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_editorb.%02d::%s\n", NR, $0 }'
+          base64 -w0 editor_b.jpg | fold -w 4000 | head -9 | awk '{ printf "::notice title=shot_editorb.%02d::%s\n", NR, $0 }'
