@@ -57,7 +57,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		if done[0]:
 			break
-	expect(done[0] and phases.has("talk") and phases.has("run") and phases.has("leave"), "the cutscene plays to the end")
+	expect(done[0] and phases.has("talk") and phases.has("leave"), "the cutscene plays to the end")
 	intro.queue_free()
 	await get_tree().process_frame
 
@@ -66,10 +66,9 @@ func _ready() -> void:
 	add_child(show)
 	show.set_physics_process(false)
 	var hero: Node2D = show.hero
-	var door := hero.position.x
-	for n in 90:
+	for n in 60:
 		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(show.walk_to == 0.0 and hero.position.x > door + 80, "Lumi walks out of her house")
+	expect(show.fade.color.a == 0.0 and hero.position.x == show.get_node("Старт").position.x, "the level fades in with Lumi outside her house")
 	show.invulnerable = 999.0
 	var x := hero.position.x
 	for n in 30:

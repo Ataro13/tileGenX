@@ -20,7 +20,6 @@ const MAX_HEALTH := 3
 var health := MAX_HEALTH
 var invulnerable := 0.0
 var knock := 0.0
-var walk_to := 0.0              # > 0 while Lumi steps out of her house by herself
 var hud := Hud.new(MAX_HEALTH)
 var fade := ColorRect.new()
 
@@ -56,11 +55,9 @@ func _ready() -> void:
 	fade.size = Vector2(960, 540)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(fade)
-	# coming from the cutscene she walks out of her own door
+	# coming from the cutscene the level fades in
 	if Engine.get_meta("from_intro", false):
 		Engine.remove_meta("from_intro")
-		walk_to = hero.position.x
-		hero.position.x = get_node("Декорации/ДомЛуми").position.x if has_node("Декорации/ДомЛуми") else walk_to - 100.0
 		fade.color.a = 1.0
 
 func _fireflies() -> CPUParticles2D:
@@ -101,15 +98,6 @@ func _physics_process(delta: float) -> void:
 func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false) -> void:
 	time += delta
 	fade.color.a = maxf(0.0, fade.color.a - delta * 1.5)
-	if walk_to > 0.0:
-		axis = 1.0
-		jump = false
-		skill = false
-		attack = false
-		roll = false
-		if hero.position.x >= walk_to:
-			walk_to = 0.0
-			axis = 0.0
 	if absf(knock) > 5.0:
 		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
 		knock *= pow(0.004, delta)

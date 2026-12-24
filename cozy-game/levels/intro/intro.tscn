@@ -19,12 +19,3 @@ offset = Vector2(-210, 0)
 
 [node name="Храп" type="Marker2D" parent="."]
 position = Vector2(368, 222)
-
-[node name="Спрыгнуть" type="Marker2D" parent="."]
-position = Vector2(335, 370)
-
-[node name="Пол" type="Marker2D" parent="."]
-position = Vector2(480, 466)
-
-[node name="Дверь" type="Marker2D" parent="."]
-position = Vector2(800, 466)

@@ -20,8 +20,35 @@ HAMMOCK_WIDTH = 340
 ROPE_DARK, ROPE = (22, 12, 24, 255), (214, 190, 142, 255)
 
 
+def outside(size):
+    """The view through the window: the very layers of level 1, so inside and outside agree."""
+    objects = ROOT / "levels" / "level1" / "objects"
+    view = Image.open(objects / "sky.png").convert("RGBA").crop((0, 60, 270, 330))
+    hills = Image.open(objects / "mountains.png").convert("RGBA").crop((180, 0, 450, 150))
+    view.alpha_composite(hills, (0, 150))
+    tree = Image.open(objects / "tree.png").convert("RGBA")
+    tree = tree.resize((tree.width * 150 // tree.height, 150), Image.Resampling.NEAREST)
+    view.alpha_composite(tree, (105, 92))
+    d = ImageDraw.Draw(view)
+    d.rectangle((0, 228, 270, 270), fill=(92, 168, 52, 255))           # the meadow in front
+    d.rectangle((0, 228, 270, 233), fill=(168, 220, 72, 255))
+    return lv.pixels(view, (size, size), 64)
+
+
 def room():
-    return lv.pixels(lv.rgb(SRC + "room"), lv.VIEW, 160)
+    """The drawn room with its night window repainted to the daytime of level 1."""
+    im = lv.pixels(lv.rgb(SRC + "room"), lv.VIEW, 160)
+    (cx, cy), radius = WINDOW, 71
+    size = radius * 2 + 1
+    glass = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(glass).ellipse((0, 0, size - 1, size - 1), fill=255)
+    view = outside(size)
+    d = ImageDraw.Draw(view)
+    d.line((22, 62, 56, 28), fill=(232, 244, 255, 255), width=5)        # glare on the glass
+    d.line((34, 72, 48, 58), fill=(232, 244, 255, 255), width=3)
+    d.ellipse((0, 0, size - 1, size - 1), outline=(32, 18, 30, 255), width=3)
+    im.paste(view, (cx - radius, cy - radius), glass)
+    return im
 
 
 def hammock(name):
@@ -86,21 +113,12 @@ def heart(full):
 
 def preview(art):
     """A rough picture of the three beats of the cutscene."""
-    import build_heroes as h
-    sheet = Image.open(h.OUT / "lumi_sheet.png").convert("RGBA")
-    index = {name: i for i, (name, _) in enumerate(h.POSES)}
-
-    def cell(name):
-        i = index[name]
-        x, y = i % h.COLS * h.CELL[0], i // h.COLS * h.CELL[1]
-        return sheet.crop((x, y, x + h.CELL[0], y + h.CELL[1]))
-
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 18)
     except OSError:
         font = ImageFont.load_default(18)
 
-    def beat(hammock_name, text="", lumi=None, at=0, shake=0, z=0):
+    def beat(hammock_name, text="", shake=0, z=0):
         screen = Image.new("RGBA", lv.VIEW, (0, 0, 0, 255))
         screen.alpha_composite(art["room"], (max(shake, 0), 0), (max(-shake, 0), 0))
         swing = art[hammock_name]
@@ -108,8 +126,6 @@ def preview(art):
         d = ImageDraw.Draw(screen)
         for i in range(z):
             d.text((366 + i * 16, 205 - i * 20), "z" if i < 2 else "Z", fill=(255, 244, 214, 255), font=font)
-        if lumi:
-            screen.alpha_composite(cell(lumi), (at - h.FOOT[0], FLOOR - h.FOOT[1]))
         if text:
             d.rounded_rectangle((170, 440, 790, 522), 12, fill=(26, 18, 52, 240), outline=(232, 176, 84, 255), width=3)
             screen.alpha_composite(art["portrait"], (182, 449))
@@ -123,21 +139,21 @@ def preview(art):
         frames.append(beat("hammock_sleep", shake=7 if i % 2 else -7)); times.append(80)
     frames.append(beat("hammock_awake", "Ой!.. Что это было?!")); times.append(2200)
     frames.append(beat("hammock_awake", "Всё трясётся… Неужели это Древо? Надо бежать!")); times.append(2600)
-    for i in range(14):
-        frames.append(beat("hammock_empty", lumi=f"run{i % 8 + 1}", at=360 + i * 32, shake=2 if i % 2 else -2)); times.append(100)
+    last = frames[-1]
+    for i in range(1, 7):
+        frames.append(Image.blend(last, Image.new("RGB", lv.VIEW, (8, 5, 20)), i / 6)); times.append(100 if i < 6 else 600)
     frames[14].save(ROOT / "preview" / "intro.png")
     frames = [f.resize((640, 360), Image.Resampling.NEAREST).quantize(255) for f in frames]
     frames[0].save(ROOT / "preview" / "intro.gif", save_all=True, append_images=frames[1:], duration=times, loop=0)
 
 
 HAMMOCK_AT = (272, 150)         # top middle of the hammock picture (see intro.tscn)
-FLOOR = 466
+WINDOW = (481, 248)
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     UI.mkdir(exist_ok=True)
-    art = {"room": room(), "hammock_sleep": hammock("sleep"), "hammock_awake": hammock("awake"),
-           "hammock_empty": hammock("empty")}
+    art = {"room": room(), "hammock_sleep": hammock("sleep"), "hammock_awake": hammock("awake")}
     for name, im in art.items():
         im.save(OUT / f"{name}.png")
     art["portrait"] = portrait()

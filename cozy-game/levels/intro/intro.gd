@@ -1,11 +1,11 @@
-# The opening: Lumi naps in her hammock, the ground shakes, she runs outside.
-# The room, the hammock and the door are nodes in intro.tscn and can be moved there.
+# The opening: Lumi naps in her hammock, the ground shakes, she wakes up.
+# After the last line the screen fades out and level 1 begins.
+# The room and the hammock are nodes in intro.tscn and can be moved there.
 # Space / Enter / click - next line, Esc - skip.
 extends Node2D
 
 signal finished
 
-const LUMI := preload("res://characters/lumi/lumi.tscn")
 const NEXT := "res://levels/level1/level1.tscn"
 const QUAKE_AT := 3.5
 const WAKE_AT := 4.8
@@ -13,8 +13,7 @@ const LINES := [
 	"Ой!.. Что это было?!",
 	"Всё трясётся… Неужели это Древо? Надо бежать!"]
 
-var hero := Hero.new()
-var phase := "sleep"            # sleep, talk, run, leave, done
+var phase := "sleep"            # sleep, talk, leave, done
 var time := 0.0
 var line := 0
 var line_time := 0.0
@@ -38,13 +37,6 @@ func _ready() -> void:
 		z.add_theme_font_size_override("font_size", 16 + i * 4)
 		add_child(z)
 		snores.append(z)
-	hero.floor_y = $Пол.position.y
-	hero.min_x = 0.0
-	hero.max_x = 960.0
-	hero.position = Vector2($Спрыгнуть.position.x, $Спрыгнуть.position.y)
-	hero.visible = false
-	add_child(hero)
-	hero.setup(LUMI)
 	_add_dust()
 	_add_dialog()
 
@@ -148,22 +140,13 @@ func tick(delta: float, next: bool, skip: bool) -> void:
 				if line + 1 < LINES.size():
 					_say(line + 1)
 				else:
-					phase = "run"
-					dialog.visible = false
-					hammock.texture = load("res://levels/intro/hammock_empty.png")
-					hero.visible = true
-		"run":
-			var door: float = $Дверь.position.x
-			hero.step(delta, 1.0 if hero.position.y >= hero.floor_y else 0.4, false, false)
-			if hero.position.x >= door:
-				phase = "leave"
-				time = maxf(time, 0.0)
-				line_time = 0.0
+					phase = "leave"
+					line_time = 0.0
 		"leave":
 			line_time += delta
-			hero.modulate.a = maxf(0.0, 1.0 - line_time / 0.4)
-			fade.color.a = minf(1.0, line_time / 0.7)
-			if line_time >= 0.8:
+			fade.color.a = minf(1.0, line_time / 0.9)
+			dialog.modulate.a = 1.0 - fade.color.a
+			if line_time >= 1.2:
 				_finish()
 
 func _say(index: int) -> void:
