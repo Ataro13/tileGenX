@@ -149,7 +149,7 @@ func _strike(enemy: Blot, id: int, power: int) -> void:
 func _standing_height() -> float:
 	var height := ground_y
 	for islet in islets:
-		if absf(hero.position.x - islet.position.x) < islet.half_width and hero.position.y <= islet.position.y + 1.0:
+		if absf(hero.position.x - islet.position.x) < islet.half_width and hero.position.y <= islet.position.y:
 			height = minf(height, islet.position.y)
 	return height
 
