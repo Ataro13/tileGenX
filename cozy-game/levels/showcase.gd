@@ -3,7 +3,7 @@ extends Node2D
 
 const HEROES := [
 	{"name": "Луми, хранитель света", "scene": preload("res://characters/lumi/lumi.tscn"), "skill": "вспышка света"},
-	{"name": "Никс, хранитель природы", "scene": preload("res://characters/nix/nix.tscn"), "skill": "росток-батут"}]
+	{"name": "Никс, хранитель природы", "scene": preload("res://characters/nix/nix.tscn"), "skill": "сила природы"}]
 
 var hero := Hero.new()
 var chosen := 0

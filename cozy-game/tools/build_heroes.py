@@ -143,20 +143,6 @@ def glow(name, radius, colour):
     return part
 
 
-def sprout():
-    img = Image.new("RGBA", (26, 30))
-    d = ImageDraw.Draw(img)
-    ink, stem, leaf, light = (8, 4, 12, 255), (66, 110, 78, 255), (105, 164, 128, 255), (170, 220, 150, 255)
-    d.rectangle((11, 12, 15, 29), fill=ink)
-    d.rectangle((12, 12, 14, 29), fill=stem)
-    for box in ((0, 8, 13, 16), (13, 4, 25, 13), (7, 0, 17, 9)):
-        d.ellipse(box, fill=leaf, outline=ink)
-        d.line((box[0] + 3, box[1] + 3, box[2] - 4, box[1] + 3), fill=light)
-    part = Part("sprout", img, (0, 0), (0, 0))
-    part.offset = (-13, -30)
-    return part
-
-
 # ---------------------------------------------------------------- the rig
 def colour(x, y):
     """The palette colour around a point of the source drawing."""
@@ -204,7 +190,7 @@ def hero(name, ground, spec):
              capsule("shin", shin, spec["leg_width"] - 1, spec["shin_colour"]),
              capsule("upper", upper, spec["arm_width"], lighter(spec["sleeve"])),
              capsule("fore", fore, spec["arm_width"] - 1, lighter(spec["sleeve"])),
-             glow("glow", 22, spec["light"]), sprout()] + spec.get("extra", [])}
+             glow("glow", 22, spec["light"])] + spec.get("extra", [])}
     for part in ("boot", "hand", "thigh", "shin", "upper", "fore"):
         parts[part + "_back"] = darker(parts[part], part + "_back", 0.66)
 
@@ -219,7 +205,7 @@ def hero(name, ground, spec):
         arm = [("Arm" + side, arm_root.rstrip("/"), "upper" + suffix), ("Fore" + side, f"{arm_root}Arm{side}", "fore" + suffix),
                ("Hand" + side, f"{arm_root}Arm{side}/Fore{side}", "hand" + suffix)]
         nodes += (arm + leg) if side == "Back" else (leg + arm)
-    nodes += [("Glow", "Body/ArmFront/ForeFront", "glow"), ("Sprout", "", "sprout")]
+    nodes += [("Glow", "Body/ArmFront/ForeFront", "glow")]
 
     body_local = (shoulder[0] - hip[0], shoulder[1] - hip[1])
 
@@ -228,7 +214,7 @@ def hero(name, ground, spec):
         a, b = math.radians(t), math.radians(t - k)
         return thigh * math.cos(a) + shin * math.cos(b) + spec["sole"] * math.cos(b)
 
-    def pose(legs=((0, 2), (0, 2)), arms=((0, 10), (0, 10)), lean=0.0, bob=None, air=0.0, tail=0.0, flash=0.0, grow=0.0, squash=0.0):
+    def pose(legs=((0, 2), (0, 2)), arms=((0, 10), (0, 10)), lean=0.0, bob=None, air=0.0, tail=0.0, flash=0.0, squash=0.0):
         (tb, kb), (tf, kf) = legs
         (sb, eb), (sf, ef) = arms
         ground_y = -max(reach(tb, kb), reach(tf, kf))       # the lower foot stands on the floor
@@ -251,7 +237,6 @@ def hero(name, ground, spec):
             "ForeBack": dict(position=(0, upper), rotation=-eb), "ForeFront": dict(position=(0, upper), rotation=-ef),
             "HandBack": dict(position=(0, fore), rotation=0.0), "HandFront": dict(position=(0, fore), rotation=0.0),
             "Glow": dict(position=(0, fore + 3), scale=(flash, flash), visible=flash > 0.05),
-            "Sprout": dict(position=(20, 0), scale=(min(1, grow * 1.6), grow), visible=grow > 0.05),
         }
         if "behind" in spec:
             frame["Tail"] = dict(position=onbody(*spec["tail_at"]), rotation=tail)
@@ -292,10 +277,9 @@ def hero(name, ground, spec):
             k = smooth(0, 0.22, t) * (1 - smooth(0.78, 1, t))
             return pose(legs=((-7 - 15 * k, 3 + 8 * k), (7 + 24 * k, 3 + 20 * k)), arms=((74 * k - 6, 12 + 14 * k), (88 * k + 4, 14)),
                         lean=-7 * k, tail=26 * k, flash=1.6 * burst)
-        k = smooth(0, 0.3, t) * (1 - smooth(0.8, 1, t))   # kneel, touch the ground, grow a sprout
-        grow = smooth(0.35, 0.6, t) * (1 + 0.16 * math.sin((t - 0.55) * 28) * max(0.0, 1 - t))
+        k = smooth(0, 0.3, t) * (1 - smooth(0.8, 1, t))   # kneel, touch the ground, wake its magic
         return pose(legs=((-7 + 2 * k, 3 + 92 * k), (7 + 62 * k, 3 + 92 * k)), arms=((-6 - 20 * k, 12 + 30 * k), (4 + 40 * k, 14 + 6 * k)),
-                    lean=30 * k, flash=0.8 * burst, grow=grow * (1 - smooth(0.93, 1, t)))
+                    lean=30 * k, flash=0.8 * burst)
 
     anims = {"idle": (idle, 1.8, True), "run": (run, 0.44, True), "jump": (jump, 0.4, False), "fall": (fall, 0.45, True),
              "skill": (skill, 0.9 if name == "Lumi" else 1.3, False)}
