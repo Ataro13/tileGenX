@@ -181,6 +181,8 @@ func _ready() -> void:
 		await get_tree().process_frame
 		show.tick(1.0 / 60, 1.0 if n < 20 else 0.0, false, false, false)
 		seen[hero.mode] = true
+		if n % 10 == 0:
+			print("CHECK DBG %d %s %s m=%.0f f=%.0f v=%.0f t=%s sl=%.0f" % [n, hero.position, hero.mode, hero.momentum, hero.floor_y, hero.fall_speed, show.talking(), show.map.slide_at(hero.position.x, hero.position.y)])
 		if n == 40:
 			await shot.call("slide")
 	expect(seen.has("slide") and hero.position.y == 640.0 and hero.position.x > 5200.0, "she slides down into the tunnel")
