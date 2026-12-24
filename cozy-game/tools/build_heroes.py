@@ -15,15 +15,18 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "characters" / "lumi"
 # name, source picture. "keep_*" are finished frames that are copied unchanged.
-POSES = [("idle", "idle"), ("breathe", None), ("run1", "run1"), ("run2", "run2"), ("run3", "run3"),
-         ("run4", "run4"), ("jump", "keep_jump"), ("fall", "keep_fall"), ("windup", "attack1"),
-         ("swipe", "attack2"), ("skill", "skill")]
+POSES = [("idle", "keep_idle"), ("breathe", None),
+         ("run1", "run1"), ("run2", "run2"), ("run3", "run3"),       # near leg leads
+         ("run4", "run4"), ("run5", "run5"), ("run6", "run6"),       # far leg leads
+         ("jump", "keep_jump"), ("fall", "keep_fall"), ("windup", "keep_windup"),
+         ("swipe", "attack2"), ("swipe2", None), ("skill", "keep_skill"),
+         ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None)]
 GLOW = (22, -84)            # where the light appears, from the feet
-COLS = 5
-CELL = (240, 128)           # one frame on the sheet
+COLS = 6
+CELL = (272, 128)           # one frame on the sheet
 FOOT = (112, 124)            # where the body stands inside a frame
-SCALE = {}                  # pose: factor, if a drawing came out bigger or smaller
-LIFT = {"run4": 6}        # airborne frames hang above the ground
+SCALE = {"roll1": 1.6}     # the curled-up ball was drawn too big
+LIFT = {"run3": 5, "run6": 5}    # airborne frames hang above the ground
 ART_PIXEL = 7.7             # source pixels per sprite pixel, in a 1568 px wide drawing
 HEIGHT = 101                # ears to toes of the standing pose, in sprite pixels
 
@@ -65,18 +68,80 @@ def body_x(a):
     return int(np.median(np.nonzero(teal)[1]))
 
 
+def shade_far_leg(frame, front):
+    """Darkens the leg that is away from the viewer, so the two legs visibly take turns."""
+    a = np.array(frame)
+    mid = FOOT[0]
+    r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
+    fill = (a[..., 3] > 0) & (r > 55) & (r > b + 15) & (g < r)          # fur and paws, not outline or cloth
+    seen = np.zeros(fill.shape, bool)
+    for start in zip(*np.nonzero(fill)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        part, todo = [], [start]
+        while todo:
+            y, x = todo.pop()
+            part.append((y, x))
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= ny < CELL[1] and 0 <= nx < CELL[0] and fill[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    todo.append((ny, nx))
+        ys, xs = np.array(part).T
+        is_leg = ys.min() > FOOT[1] - 34 and xs.min() > mid - 44
+        if is_leg and (np.median(xs) > mid + 1) == front:
+            a[ys, xs, :3] = (a[ys, xs, :3] * np.array([0.62, 0.55, 0.62])).astype(np.uint8)
+    frame.paste(Image.fromarray(a))
+
+
+def wave(swipe):
+    """The white shock wave in front of the bent tail: a bright one, then a wider thin one."""
+    a = np.array(swipe)
+    ys, xs = np.nonzero(a[..., 3])
+    right, middle = xs.max(), (ys.min() + FOOT[1]) // 2
+    y, x = np.mgrid[0:CELL[1], 0:CELL[0]] + 0.5
+    out = []
+    for radius, reach, thick, alpha in [(52, 16, 15, 255), (60, 28, 8, 170)]:
+        cx = right + reach - radius
+        ring = (np.hypot(x - cx, y - middle) < radius) & (np.hypot(x - cx + thick, y - middle) >= radius) & (x > cx + 6)
+        layer = np.zeros_like(a)
+        layer[ring] = (245, 236, 208, alpha)
+        layer[ring & (np.hypot(x - cx, y - middle) > radius - 3)] = (255, 255, 255, alpha)
+        frame = Image.fromarray(layer)
+        frame.alpha_composite(swipe)                                    # the tail stays on top
+        out.append(frame)
+    return out
+
+
+def roll(ball):
+    """Four quarter turns of the curled-up pose: exact rotations, so no pixel gets smeared."""
+    box = ball.getbbox()
+    art = ball.crop(box)
+    side = max(art.size)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(art, ((side - art.width) // 2, (side - art.height) // 2))
+    out = {}
+    for i in range(4):
+        turned = square.rotate(-90 * i)
+        frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
+        frame.paste(turned, (FOOT[0] - side // 2, FOOT[1] - turned.getbbox()[3]))
+        out[f"roll{i + 1}"] = frame
+    return out
+
+
 def build_sheet():
     loaded = {name: load(src) for name, src in POSES if src and not src.startswith("keep_")}
     sample = np.concatenate([rgb[mask][::7] for rgb, mask in loaded.values()])
     palette = Image.fromarray(sample[None].astype(np.uint8)).quantize(32, method=Image.Quantize.MEDIANCUT)
     # one scale for every drawing of the same width, measured on the standing pose
-    rgb, mask = loaded["idle"]
+    rgb, mask = load("idle")
     ys = np.nonzero(mask.sum(1) > 3)[0]
     cell = (ys.max() - ys.min() + 1) / HEIGHT / rgb.shape[1]
     frames = {}
     for name, src in POSES:
         if src and src.startswith("keep_"):
-            frames[name] = Image.open(ROOT / "source" / "lumi" / f"{src}.png").convert("RGBA")
+            frames[name] = Image.new("RGBA", CELL, (0, 0, 0, 0))
+            frames[name].paste(Image.open(ROOT / "source" / "lumi" / f"{src}.png").convert("RGBA"))
             continue
         if not src:
             continue
@@ -88,6 +153,8 @@ def build_sheet():
         assert box[0] >= 0 and box[1] < CELL[0] and box[2] >= 0, f"{name} does not fit: {box}"
         frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
         frame.paste(Image.fromarray(a), (x, y))
+        if name.startswith("run"):
+            shade_far_leg(frame, front=int(name[3]) > 3)
         frames[name] = frame
         print(name, "height", ys.max() - ys.min() + 1)
     # breathing: everything above the belt sinks by one pixel
@@ -98,6 +165,8 @@ def build_sheet():
     top = idle.crop((0, 0, CELL[0], belt))
     breathe.alpha_composite(top, (0, 1))
     frames["breathe"] = breathe
+    frames["swipe"], frames["swipe2"] = wave(frames["swipe"])
+    frames.update(roll(frames["roll1"]))
     sheet = Image.new("RGBA", (CELL[0] * COLS, CELL[1] * ((len(POSES) + COLS - 1) // COLS)), (0, 0, 0, 0))
     for i, (name, _) in enumerate(POSES):
         sheet.paste(frames[name], (i % COLS * CELL[0], i // COLS * CELL[1]))
@@ -120,10 +189,11 @@ def glow():
 # name: (list of (pose, seconds), loop)
 ANIMS = {
     "idle": ([("idle", 0.7), ("breathe", 0.7)], True),
-    "run": ([("run1", 0.1), ("run2", 0.1), ("run3", 0.1), ("run4", 0.1)], True),
+    "run": ([(f"run{i}", 0.085) for i in range(1, 7)], True),
     "jump": ([("jump", 0.3)], False),
     "fall": ([("fall", 0.3)], False),
-    "attack": ([("windup", 0.09), ("swipe", 0.18), ("windup", 0.09)], False),
+    "attack": ([("windup", 0.09), ("swipe", 0.11), ("swipe2", 0.08), ("windup", 0.08)], False),
+    "roll": ([("windup", 0.05)] + [(f"roll{i}", 0.075) for i in (1, 2, 3, 4)] + [("windup", 0.05)], False),
     "skill": ([("skill", 0.8)], False),
 }
 
@@ -180,7 +250,7 @@ def preview():
     cells = {name: sheet.crop((i % COLS * CELL[0], i // COLS * CELL[1], (i % COLS + 1) * CELL[0], (i // COLS + 1) * CELL[1]))
              for i, (name, _) in enumerate(POSES)}
     frames, times = [], []
-    for anim, repeat in [("idle", 2), ("run", 6), ("attack", 3), ("jump", 1), ("fall", 1), ("skill", 2)]:
+    for anim, repeat in [("idle", 2), ("run", 6), ("attack", 3), ("jump", 1), ("fall", 1), ("roll", 3), ("skill", 2)]:
         for _ in range(repeat):
             for pose, seconds in ANIMS[anim][0]:
                 stage = Image.new("RGBA", (240, 150), (39, 52, 78, 255))

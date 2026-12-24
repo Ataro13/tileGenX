@@ -4,6 +4,7 @@ class_name Hero
 extends Node2D
 
 @export var run_speed := 250.0
+@export var roll_speed := 420.0
 @export var jump_speed := 480.0
 @export var gravity := 1350.0
 @export var floor_y := 450.0
@@ -13,6 +14,7 @@ var player: AnimationPlayer
 var fall_speed := 0.0
 var using_skill := false
 var attacking := false
+var rolling := false
 var attack_id := 0          # lets a target count each swipe only once
 
 func setup(scene: PackedScene) -> void:
@@ -23,6 +25,7 @@ func setup(scene: PackedScene) -> void:
 	player = art.get_node("AnimationPlayer")
 	using_skill = false
 	attacking = false
+	rolling = false
 	_play("idle")
 
 func _play(anim: String) -> void:
@@ -32,8 +35,19 @@ func _play(anim: String) -> void:
 		player.play(anim)
 
 # axis: -1, 0 or 1
-func step(delta: float, axis: float, jump: bool, skill: bool, attack := false) -> void:
+func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, roll := false) -> void:
 	var grounded := position.y >= floor_y
+	if rolling and not player.is_playing():
+		rolling = false
+	if roll and grounded and not rolling and not using_skill:
+		rolling = true
+		attacking = false
+		if axis != 0.0:
+			art.scale.x = signf(axis)
+		_play("roll")
+	if rolling:
+		position.x = clampf(position.x + facing() * roll_speed * delta, 60.0, 900.0)
+		return
 	if using_skill and not player.is_playing():
 		using_skill = false
 	if attacking and not player.is_playing():

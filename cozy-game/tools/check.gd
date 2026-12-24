@@ -2,7 +2,7 @@
 # hero's own movement code and saves a screenshot.
 extends Node
 
-const ANIMS := ["idle", "run", "attack", "jump", "fall", "skill"]
+const ANIMS := ["idle", "run", "attack", "jump", "fall", "skill", "roll"]
 var failures: Array = []
 
 func expect(ok: bool, what: String) -> void:
@@ -25,7 +25,7 @@ func _ready() -> void:
 		var player: AnimationPlayer = art.get_node("AnimationPlayer")
 		expect(player.has_animation(ANIMS[i]), "Lumi has %s" % ANIMS[i])
 		player.play(ANIMS[i])
-		player.seek(player.current_animation_length * [0.3, 0.3, 0.5, 0.5, 0.5, 0.1][i], true)
+		player.seek(player.current_animation_length * [0.3, 0.3, 0.5, 0.5, 0.5, 0.1, 0.4][i], true)
 		player.pause()
 		expect(art.get_node("Sprite").texture != null, "Lumi has a sprite sheet")
 	if DisplayServer.get_name() != "headless":
@@ -69,6 +69,15 @@ func _ready() -> void:
 		expect(blot.health == before - 1, "swipe %d takes one health point" % (swipe + 1))
 		expect(not hero.attacking, "swipe %d ends" % (swipe + 1))
 	expect(not blot.alive(), "the blot bursts after three swipes")
+
+	hero.position.x = 300.0
+	hero.art.scale.x = 1.0
+	show.tick(1.0 / 60, 0.0, false, false, false, true)
+	expect(hero.rolling and hero.player.current_animation == "roll", "Lumi starts the roll")
+	for n in 40:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(not hero.rolling and hero.position.x > 420.0, "Lumi rolls forward and stops")
 
 	hero.step(1.0 / 60, 0.0, false, true)
 	expect(hero.using_skill, "Lumi starts the skill")

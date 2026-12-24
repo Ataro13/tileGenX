@@ -15,7 +15,7 @@ func _ready() -> void:
 	hero.setup(LUMI)
 	var help := Label.new()
 	help.position = Vector2(12, 10)
-	help.text = "Луми, хранительница света\nA/D — бег · Пробел — прыжок · J или левая кнопка — удар хвостом · E — вспышка света"
+	help.text = "Луми, хранительница света\nA/D — бег · Пробел — прыжок · J или левая кнопка — удар хвостом · Shift или K — кувырок · E — вспышка света"
 	add_child(help)
 
 func _pressed_now(id: String, down: bool) -> bool:
@@ -30,10 +30,11 @@ func _physics_process(delta: float) -> void:
 	tick(delta, float(right) - float(left),
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE)),
 		_pressed_now("skill", Input.is_physical_key_pressed(KEY_E)),
-		_pressed_now("attack", attack))
+		_pressed_now("attack", attack),
+		_pressed_now("roll", Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)))
 
-func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool) -> void:
-	hero.step(delta, axis, jump, skill, attack)
+func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false) -> void:
+	hero.step(delta, axis, jump, skill, attack, roll)
 	blot.step(delta)
 	if hero.is_hitting():
 		var ahead := (blot.position.x - hero.position.x) * hero.facing()
