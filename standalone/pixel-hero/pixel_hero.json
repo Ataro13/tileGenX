@@ -1,0 +1,299 @@
+{
+  "image": "pixel_hero.png",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "pivot": {
+    "x": 32,
+    "y": 50
+  },
+  "animations": [
+    {
+      "name": "idle_down",
+      "row": 0,
+      "frames": 4,
+      "durationsMs": [
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": true
+    },
+    {
+      "name": "idle_left",
+      "row": 1,
+      "frames": 4,
+      "durationsMs": [
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": true
+    },
+    {
+      "name": "idle_right",
+      "row": 2,
+      "frames": 4,
+      "durationsMs": [
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": true
+    },
+    {
+      "name": "idle_up",
+      "row": 3,
+      "frames": 4,
+      "durationsMs": [
+        220,
+        220,
+        220,
+        220
+      ],
+      "loop": true
+    },
+    {
+      "name": "walk_down",
+      "row": 4,
+      "frames": 8,
+      "durationsMs": [
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95
+      ],
+      "loop": true
+    },
+    {
+      "name": "walk_left",
+      "row": 5,
+      "frames": 8,
+      "durationsMs": [
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95
+      ],
+      "loop": true
+    },
+    {
+      "name": "walk_right",
+      "row": 6,
+      "frames": 8,
+      "durationsMs": [
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95
+      ],
+      "loop": true
+    },
+    {
+      "name": "walk_up",
+      "row": 7,
+      "frames": 8,
+      "durationsMs": [
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95
+      ],
+      "loop": true
+    },
+    {
+      "name": "attack_down",
+      "row": 8,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack_left",
+      "row": 9,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack_right",
+      "row": 10,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack_up",
+      "row": 11,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack2_down",
+      "row": 12,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack2_left",
+      "row": 13,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack2_right",
+      "row": 14,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "attack2_up",
+      "row": 15,
+      "frames": 6,
+      "durationsMs": [
+        70,
+        90,
+        45,
+        55,
+        80,
+        90
+      ],
+      "loop": false
+    },
+    {
+      "name": "roll_down",
+      "row": 16,
+      "frames": 8,
+      "durationsMs": [
+        45,
+        55,
+        60,
+        60,
+        60,
+        60,
+        70,
+        70
+      ],
+      "loop": false
+    },
+    {
+      "name": "roll_left",
+      "row": 17,
+      "frames": 8,
+      "durationsMs": [
+        45,
+        55,
+        60,
+        60,
+        60,
+        60,
+        70,
+        70
+      ],
+      "loop": false
+    },
+    {
+      "name": "roll_right",
+      "row": 18,
+      "frames": 8,
+      "durationsMs": [
+        45,
+        55,
+        60,
+        60,
+        60,
+        60,
+        70,
+        70
+      ],
+      "loop": false
+    },
+    {
+      "name": "roll_up",
+      "row": 19,
+      "frames": 8,
+      "durationsMs": [
+        45,
+        55,
+        60,
+        60,
+        60,
+        60,
+        70,
+        70
+      ],
+      "loop": false
+    }
+  ]
+}

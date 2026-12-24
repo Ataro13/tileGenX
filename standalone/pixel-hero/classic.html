@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Hero — анимации персонажа</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #15121f; color: #e8e2f4; font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; }
+  p { margin: 0 0 12px; color: #a79fbd; }
+  kbd { border: 1px solid #4a4263; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: #fff; }
+  canvas { image-rendering: pixelated; display: block; }
+  #game { border-radius: 8px; cursor: crosshair; touch-action: none; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button, select { background: #2a2440; color: #fff; border: 1px solid #4a4263; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  #viewer { display: grid; grid-template-columns: 90px repeat(4, 1fr); gap: 6px; align-items: center; text-align: center; }
+  #viewer canvas { width: 128px; height: 128px; max-width: 100%; height: auto; margin: 0 auto; background: #221d33; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pixel Hero</h1>
+  <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — ходьба · <b>левая кнопка мыши</b> — удар в сторону курсора (два клика — комбо) · <kbd>Пробел</kbd> — перекат</p>
+  <canvas id="game" width="320" height="192" tabindex="0"></canvas>
+  <div class="bar">
+    <label>Скорость <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.2">0.2× (разбор кадров)</option></select></label>
+    <button id="png">Скачать спрайт-лист PNG</button>
+    <button id="json">Скачать разметку JSON</button>
+  </div>
+  <h2>Все анимации</h2>
+  <div id="viewer"></div>
+</main>
+<script>
+'use strict';
+const F = 64;                 // frame size
+const CX = 32, FEET = 50;     // anchor inside a frame
+const DIRS = ['down', 'left', 'right', 'up'];
+const C = {
+  o: '#1c1326', h: '#8a4a2f', H: '#c0723c', j: '#5b2c2a', s: '#f4bd91', S: '#cf8669', e: '#2a1a33', c: '#e8877a',
+  t: '#2f8f86', T: '#52bfa4', d: '#1f5a63', r: '#d8414f', R: '#8f2443', q: '#ff7a68',
+  p: '#4b3f68', P: '#342a4c', b: '#7a4a36', B: '#4c2c2a', l: '#5a3428', g: '#f2c14e',
+  m: '#cfe0ee', M: '#ffffff', n: '#7d92b5', w: '#ffffff', a: '#bfeaff', z: '#6fb6e8'
+};
+
+/* ---------- drawing primitives: every part gets its own 1px outline ---------- */
+function Part() { this.px = new Map(); }
+Part.prototype.set = function (x, y, c) { this.px.set(Math.round(x) + ',' + Math.round(y), c); return this; };
+Part.prototype.map = function (rows, x, y) {
+  rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') this.set(x + i, y + j, ch); }));
+  return this;
+};
+Part.prototype.rect = function (x, y, w, h, c) {
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
+  return this;
+};
+Part.prototype.line = function (x0, y0, x1, y1, w, c) {
+  const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1;
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+    this.rect(Math.round(x - (w - 1) / 2), Math.round(y - (w - 1) / 2), w, w, c);
+  }
+  return this;
+};
+Part.prototype.disc = function (cx, cy, rx, ry, c) {
+  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
+    for (let x = Math.floor(cx - rx); x <= cx + rx; x++)
+      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) this.set(x, y, c);
+  return this;
+};
+function stamp(g, part, outline = true) {
+  if (outline) {
+    g.fillStyle = C.o;
+    for (const k of part.px.keys()) {
+      const [x, y] = k.split(',').map(Number);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+        if (!part.px.has((x + dx) + ',' + (y + dy))) g.fillRect(x + dx, y + dy, 1, 1);
+    }
+  }
+  for (const [k, c] of part.px) {
+    const [x, y] = k.split(',').map(Number);
+    g.fillStyle = C[c];
+    g.fillRect(x, y, 1, 1);
+  }
+}
+
+/* ---------- hand drawn heads ---------- */
+const HEAD = {
+  down: [
+    '.....hhhh.....',
+    '...hhHHHHhh...',
+    '..hHHHHhhhhh..',
+    '.hHHhhhhhhhhj.',
+    '.hHhhhhhhhhhj.',
+    'hhhhhhhhhhhhjj',
+    'hhhsshhshhhhjj',
+    'hhssssssssshjj',
+    '.jssessssessj.',
+    '.jssessssessj.',
+    '.jScsssssscSj.',
+    '..SssssssssS..',
+    '....SSSSSS....'],
+  right: [
+    '.....hhhh.....',
+    '...hhHHHHhh...',
+    '..hHHHHhhhhh..',
+    '.hHHhhhhhhhhh.',
+    '.hhhhhhhhhhhh.',
+    'jhhhhhhhhhhhhh',
+    'jhhhhhhhshshs.',
+    'jjhhhhhssssss.',
+    'jjhhhSSsssess.',
+    '.jjhhSSsssess.',
+    '.jjjhjSssscsS.',
+    '..jj..SsssssS.',
+    '........SSSS..'],
+  up: [
+    '.....hhhh.....',
+    '...hhHHHHhh...',
+    '..hHHHhhhhhh..',
+    '.hHHhhhhhhhhj.',
+    '.hHhhhhHhhhhj.',
+    'hhhhhhHhhhhhjj',
+    'hhhhhhhhhhhhjj',
+    'hhhhhhhhhhhjjj',
+    '.hhhhhhhhhhjj.',
+    '.jhhhjhhhhjjj.',
+    '.jjhjjjhjjjj..',
+    '..jj.jjjj.jj..',
+    '.....SSSS.....']
+};
+
+/* ---------- body ---------- */
+function leg(g, hipX, hipY, footX, footY, far, side) {
+  const p = new Part().line(hipX, hipY, footX, footY - 2, 3, far ? 'P' : 'p');
+  p.rect(Math.round(footX) - 1, Math.round(footY) - 2, side ? 4 : 3, 3, far ? 'B' : 'b');
+  p.rect(Math.round(footX) - 1, Math.round(footY), side ? 4 : 3, 1, 'B');
+  stamp(g, p);
+}
+function arm(g, sx, sy, hx, hy, far) {
+  const p = new Part().line(sx, sy, (sx + hx) / 2, (sy + hy) / 2, 3, far ? 'd' : 't').line((sx + hx) / 2, (sy + hy) / 2, hx, hy, 2, far ? 'S' : 's');
+  p.rect(Math.round(hx) - 1, Math.round(hy), 2, 2, far ? 'B' : 'b');
+  stamp(g, p);
+}
+function torso(g, dir, x, y) {
+  const p = new Part();
+  if (dir === 'right') {
+    p.map(['.TTTtt.', 'TTTtttd', 'TTttttd', 'TTttttd', 'Tttttdd', 'lllgglll'.slice(0, 7), 'tttttdd', 'ttttddd'], x - 3, y);
+  } else {
+    p.map(['.TTTTtttt.', 'TTTTttttdd', 'TTTtttttdd', 'TTttttttdd', 'TTttttttdd', 'llllgglllll'.slice(0, 10), 'TtttttttdD'.replace('D', 'd'), '.ttttdddd.'], x - 5, y);
+    if (dir === 'up') p.line(x - 4, y, x + 3, y + 5, 1, 'l');
+  }
+  stamp(g, p);
+}
+/* sword on the back */
+function sheath(g, dir, x, y) {
+  const p = new Part();
+  const flip = dir === 'down' ? 1 : -1;
+  if (dir === 'right') {
+    p.line(x - 2, y + 1, x - 8, y + 11, 2, 'l').line(x - 1, y - 1, x + 1, y - 4, 1, 'b').line(x - 3, y - 1, x + 1, y + 1, 1, 'g').set(x + 1, y - 5, 'g');
+  } else {
+    p.line(x + 3 * flip, y + 1, x - 5 * flip, y + 11, 2, 'l').set(x - 5 * flip, y + 11, 'g')
+      .line(x + 4 * flip, y - 1, x + 7 * flip, y - 5, 2, 'b').line(x + 2 * flip, y - 2, x + 6 * flip, y + 1, 1, 'g').set(x + 7 * flip, y - 6, 'g');
+  }
+  stamp(g, p);
+}
+/* scarf tail: a short cloth ribbon with a travelling wave */
+function scarfTail(g, x, y, vx, vy, wave, amp, len) {
+  const p = new Part();
+  let px = x, py = y;
+  for (let i = 1; i <= len; i++) {
+    const nx = x + vx * i + (vy ? Math.sin(wave - i * 0.75) * amp * i / len : 0);
+    const ny = y + vy * i + (vx ? Math.sin(wave - i * 0.75) * amp * i / len : 0);
+    p.line(px, py, nx, ny, i < len - 2 ? 3 : 2, i % 4 === 3 ? 'R' : 'r');
+    px = nx; py = ny;
+  }
+  stamp(g, p);
+}
+function scarfBand(g, dir, x, y) {
+  const p = new Part();
+  if (dir === 'right') p.map(['qrrrrR', '.rrrRR'], x - 3, y);
+  else if (dir === 'down') p.map(['qqrrrrrrRR', '.rrrrrrRR.', '....rRR...'], x - 5, y);
+  else p.map(['qqrrrrrrRR', '.rrrrrrRR.', '...rrR....'], x - 5, y);
+  stamp(g, p);
+}
+function sword(g, hx, hy, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const blade = new Part().line(hx + c * 3, hy + s * 3, hx + c * 14, hy + s * 14, 2, 'm').line(hx + c * 4, hy + s * 4, hx + c * 13, hy + s * 13, 1, 'M').set(hx + c * 15, hy + s * 15, 'm');
+  stamp(g, blade);
+  const hilt = new Part().line(hx - s * 3 + c * 2, hy + c * 3 + s * 2, hx + s * 3 + c * 2, hy - c * 3 + s * 2, 1, 'g').line(hx - c * 2, hy - s * 2, hx + c, hy + s, 2, 'b');
+  stamp(g, hilt);
+}
+/* slash smear: crescent between two angles, thick at the leading edge */
+function smear(g, cx, cy, from, to, alpha) {
+  const p = new Part();
+  const steps = 70;
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps, a = from + (to - from) * k;
+    const outer = 20, inner = outer - 1 - 8 * k;
+    for (let r = inner; r <= outer; r += 0.5) p.set(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82, r > outer - 2 ? 'w' : k > 0.55 ? 'a' : 'z');
+  }
+  g.globalAlpha = alpha;
+  stamp(g, p, false);
+  g.globalAlpha = 1;
+}
+
+/* ---------- poses ---------- */
+function drawBody(g, dir, o) {
+  // o: bob, lean, crouch, legs, hands, scarf, sheathed, between
+  const side = dir === 'right';
+  const x = CX + (o.lx || 0), crouch = o.crouch || 0;
+  const hipY = FEET - 7 + crouch + (o.bob || 0);
+  const ty = hipY - 8, neckY = ty - 1;
+  const headX = x - 7 + (o.hx || 0), headY = neckY - 12 + (o.hy || 0) + (o.ly || 0);
+  const bx = x, by = ty + (o.ly || 0);
+  const L = o.legs, H = o.hands, sc = o.scarf;
+  const tail = () => scarfTail(g, side ? bx - 2 : bx + (dir === 'up' ? 1 : 3), by, sc.vx, sc.vy, sc.wave, sc.amp, sc.len);
+
+  if (dir !== 'up') tail();
+  if (o.behind) o.behind();
+  if (dir === 'down' && o.sheathed) sheath(g, dir, bx, by);
+  if (side) {
+    arm(g, bx + 1, by + 2, bx + H.far[0], by + H.far[1], true);
+    leg(g, x + 1, hipY, x + L.far[0], FEET + L.far[1], true, true);
+    leg(g, x - 1, hipY, x + L.near[0], FEET + L.near[1], false, true);
+  } else {
+    leg(g, x - 2, hipY, x - 3 + L.l[0], FEET + L.l[1], false, false);
+    leg(g, x + 2, hipY, x + 3 + L.r[0], FEET + L.r[1], false, false);
+    if (dir === 'up') { arm(g, bx - 4, by + 1, bx + H.l[0], by + H.l[1], false); arm(g, bx + 4, by + 1, bx + H.r[0], by + H.r[1], false); }
+  }
+  torso(g, dir, bx, by);
+  if (side && o.sheathed) sheath(g, dir, bx, by);
+  if (dir === 'down') { arm(g, bx - 5, by + 1, bx + H.l[0], by + H.l[1], false); arm(g, bx + 4, by + 1, bx + H.r[0], by + H.r[1], false); }
+  stamp(g, new Part().map(HEAD[dir], headX, headY));
+  scarfBand(g, dir, bx, by);
+  if (side) arm(g, bx - 1, by + 2, bx + H.near[0], by + H.near[1], false);
+  if (dir === 'up') { if (o.sheathed) sheath(g, dir, bx, by); tail(); }
+}
+
+function idlePose(dir, i) {
+  const b = [0, 0, 1, 1][i];
+  return {
+    bob: 0, ly: b, legs: { l: [0, 0], r: [0, 0], near: [-2, 0], far: [3, 0] },
+    hands: { l: [-6, 7], r: [5, 7], near: [-1, 8], far: [3, 7] }, sheathed: true,
+    scarf: dir === 'right' ? { vx: -1, vy: 0.55, wave: i * Math.PI / 2, amp: 1, len: 7 }
+      : { vx: dir === 'up' ? 0.15 : 0.6, vy: 1, wave: i * Math.PI / 2, amp: 1, len: 7 }
+  };
+}
+function walkPose(dir, i) {
+  const t = i / 8 * Math.PI * 2, s = Math.sin(t), c = Math.cos(t);
+  const bob = [1, 0, -1, 0, 1, 0, -1, 0][i]; // contact low, passing high
+  const lift = v => -Math.round(Math.max(0, v) * 3);
+  const swing = Math.round(c * 2);
+  return {
+    bob, hy: [0, 0, 0, -0, 0, 0, 0, 0][i],
+    legs: {
+      l: [0, lift(s) + (c < -0.5 ? -1 : 0)], r: [0, lift(-s) + (c > 0.5 ? -1 : 0)],
+      near: [Math.round(c * 5), lift(-s)], far: [Math.round(-c * 5), lift(s)]
+    },
+    hands: {
+      l: [-6 - (swing < 0 ? 1 : 0), 7 - swing], r: [5 + (swing > 0 ? 1 : 0), 7 + swing],
+      near: [Math.round(-c * 5) - 1, 7 - Math.round(Math.abs(c))], far: [Math.round(c * 5) + 1, 7 - Math.round(Math.abs(c))]
+    },
+    sheathed: true,
+    scarf: dir === 'right' ? { vx: -1.25, vy: 0.05, wave: t * 2, amp: 2, len: 10 }
+      : { vx: 0.45, vy: dir === 'down' ? -0.55 : 0.9, wave: t * 2, amp: 2, len: 9 }
+  };
+}
+const ATTACK_MS = [70, 90, 45, 55, 80, 90];
+const BASE = { right: 0, down: Math.PI / 2, up: -Math.PI / 2 };
+function drawAttack(g, dir, i, combo) {
+  const m = combo ? -1 : 1;
+  const rel = [-95, -135, 25, 105, 118, 80][i] * m * Math.PI / 180;
+  const a = BASE[dir] + rel;
+  const step = [-1, -2, 3, 4, 3, 1][i];
+  const fx = Math.cos(BASE[dir]), fy = Math.sin(BASE[dir]);
+  const lx = Math.round(fx * step), ly = Math.round(fy * step * 0.6) + (i === 1 ? 1 : 0);
+  const crouch = [1, 2, 1, 2, 2, 1][i];
+  const side = dir === 'right';
+  const bx = CX + lx, by = FEET - 15 + crouch + ly;
+  const hx = bx + Math.cos(a) * 7, hy = by + 4 + Math.sin(a) * 5;
+  const behind = Math.sin(a) < -0.15;
+  const drawBlade = () => {
+    sword(g, hx, hy, a);
+    stamp(g, new Part().rect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 3, 's'));
+  };
+  const trail = () => {
+    if (i === 2) smear(g, bx, by + 4, BASE[dir] - 135 * m * Math.PI / 180, a + 0.25 * m, 0.95);
+    if (i === 3) smear(g, bx, by + 4, BASE[dir] - 40 * m * Math.PI / 180, a, 0.6);
+  };
+  const local = [Math.round(hx - bx), Math.round(hy - by)];
+  if (dir === 'up') trail();
+  drawBody(g, dir, {
+    lx, ly, crouch,
+    legs: { l: [-1, i >= 2 && fy > 0 ? 1 : 0], r: [1, 0], near: [i < 2 ? -4 : -5, 0], far: [i < 2 ? 3 : 6, 0] },
+    hands: {
+      l: combo ? [-7, 5] : local, r: combo ? local : [7, 5],
+      near: local, far: i < 2 ? [4, 5] : [-4, 5]
+    },
+    behind: behind ? drawBlade : null,
+    scarf: side ? { vx: i < 2 ? -0.6 : -1.3, vy: i < 2 ? 0.5 : -0.1, wave: i * 1.4, amp: 2, len: 9 }
+      : { vx: m * (i < 2 ? -0.5 : 0.9), vy: dir === 'down' ? -0.5 : 0.8, wave: i * 1.4, amp: 2, len: 9 }
+  });
+  if (!behind) drawBlade();
+  if (dir !== 'up') trail();
+}
+const ROLL_MS = [45, 55, 60, 60, 60, 60, 70, 70];
+function drawRoll(g, dir, i) {
+  const side = dir === 'right';
+  if (i === 0 || i >= 6) { // crouch in, recover
+    const deep = i === 0 ? 3 : i === 6 ? 4 : 2;
+    drawBody(g, dir, {
+      crouch: deep, hy: 2, hx: side ? 2 : 0,
+      legs: { l: [-2, 0], r: [2, 0], near: [-4, 0], far: [4, 0] },
+      hands: { l: [-8, 7], r: [7, 7], near: [5, 7], far: [7, 6] }, sheathed: true,
+      scarf: side ? { vx: -1.2, vy: i === 7 ? 0.4 : -0.3, wave: i, amp: 2, len: 9 } : { vx: 0.6, vy: dir === 'down' ? -0.7 : 0.9, wave: i, amp: 2, len: 8 }
+    });
+    return;
+  }
+  const a = [0, 1.0, 2.2, 3.5, 4.7, 5.8][i];           // body rotation
+  const cy = FEET - 9 - [0, 3, 5, 4, 2, 0][i];
+  const at = (ang, r) => side ? [CX + Math.sin(ang) * r, cy - Math.cos(ang) * r] : [CX + Math.sin(ang) * 1.5, cy - Math.cos(ang) * r * (dir === 'down' ? 1 : -1)];
+  const tl = side ? [-1.3, -0.15] : [0.35, dir === 'down' ? -1 : 1];
+  const tail = () => scarfTail(g, CX + (side ? -5 : 3), cy - 2, tl[0], tl[1], i * 1.7, 2.5, 10);
+  if (dir !== 'up') tail();
+  stamp(g, new Part().disc(CX, cy, 8, 8, 't').disc(CX - 2, cy - 2, 5, 5, 'T').disc(CX + 3, cy + 4, 3, 2, 'd'));
+  const belt = at(a + Math.PI * 0.75, 4), n = at(a + Math.PI * 0.75 + 1.57, 6);
+  const w = side ? [n[0] - CX, n[1] - cy] : [6, 0];
+  stamp(g, new Part().line(belt[0] - w[0], belt[1] - w[1], belt[0] + w[0], belt[1] + w[1], 1, 'l'), false);
+  const legAt = at(a + Math.PI, 5), foot = at(a + Math.PI - 0.55, 9);
+  stamp(g, new Part().line(legAt[0], legAt[1], foot[0], foot[1], 3, 'p').rect(Math.round(foot[0]) - 1, Math.round(foot[1]) - 1, 4, 3, 'b'));
+  const head = at(a, 5);
+  const headPart = new Part().disc(head[0], head[1], 5.5, 5.5, 'h').disc(head[0] - 1.5, head[1] - 1.5, 2.5, 2, 'H');
+  const faceVisible = dir === 'down' ? Math.sin(a) > -0.2 && i < 4 : side;
+  if (faceVisible) {
+    const face = side ? at(a + 0.55, 7) : [head[0], head[1] + 2];
+    headPart.disc(face[0], face[1], 2.5, 2.2, 's').set(face[0] + 1, face[1], 'e');
+  }
+  stamp(g, headPart);
+  const hand = at(a + 1.6, 7);
+  stamp(g, new Part().rect(Math.round(hand[0]) - 1, Math.round(hand[1]) - 1, 3, 3, 's'));
+  if (dir === 'up') tail();
+}
+
+/* ---------- bake all frames ---------- */
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+const ANIMS = {
+  idle: { name: 'Покой', ms: [220, 220, 220, 220], loop: true, draw: (g, d, i) => drawBody(g, d, idlePose(d, i)) },
+  walk: { name: 'Ходьба', ms: Array(8).fill(95), loop: true, draw: (g, d, i) => drawBody(g, d, walkPose(d, i)) },
+  attack: { name: 'Удар 1', ms: ATTACK_MS, draw: (g, d, i) => drawAttack(g, d, i, 0) },
+  attack2: { name: 'Удар 2', ms: ATTACK_MS, draw: (g, d, i) => drawAttack(g, d, i, 1) },
+  roll: { name: 'Перекат', ms: ROLL_MS, draw: drawRoll }
+};
+const FRAMES = {};
+for (const [key, a] of Object.entries(ANIMS)) {
+  FRAMES[key] = {};
+  for (const dir of ['down', 'right', 'up']) FRAMES[key][dir] = a.ms.map((_, i) => {
+    const c = makeCanvas(F, F);
+    a.draw(c.getContext('2d'), dir, i);
+    return c;
+  });
+  FRAMES[key].left = FRAMES[key].right.map(src => {
+    const c = makeCanvas(F, F), g = c.getContext('2d');
+    g.translate(F, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+    return c;
+  });
+}
+
+/* ---------- arena ---------- */
+const game = document.getElementById('game'), ctx = game.getContext('2d');
+const W = game.width, H = game.height;
+function fit() {
+  const k = Math.max(1, Math.floor(Math.min(game.parentElement.clientWidth - 32, W * 4) / W));
+  game.style.width = W * k + 'px'; game.style.height = H * k + 'px';
+}
+addEventListener('resize', fit); fit();
+
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const ground = makeCanvas(W, H);
+(() => {
+  const g = ground.getContext('2d');
+  g.fillStyle = '#4f7a4a'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) { g.fillStyle = i % 2 ? '#558250' : '#497245'; const x = rnd() * W | 0, y = rnd() * H | 0; g.fillRect(x, y, 10 + rnd() * 18 | 0, 3 + rnd() * 6 | 0); }
+  for (let i = 0; i < 260; i++) { const x = rnd() * W | 0, y = rnd() * H | 0; g.fillStyle = '#3c613d'; g.fillRect(x, y, 1, 2); g.fillRect(x + 2, y - 1, 1, 3); g.fillStyle = '#7fab5a'; g.fillRect(x + 1, y - 1, 1, 2); }
+  for (let i = 0; i < 24; i++) { const x = rnd() * W | 0, y = rnd() * H | 0; g.fillStyle = ['#f5e6a8', '#f0a6b8', '#e9f1ff'][i % 3]; g.fillRect(x, y, 2, 1); g.fillRect(x, y - 1, 1, 3); }
+})();
+function makeDummy() {
+  const c = makeCanvas(32, 40), g = c.getContext('2d');
+  stamp(g, new Part().rect(14, 26, 4, 10, 'b').rect(10, 35, 12, 2, 'B'));
+  stamp(g, new Part().rect(6, 19, 20, 3, 'b'));
+  stamp(g, new Part().disc(16, 22, 7, 8, 'g').rect(10, 24, 12, 2, 'l'));
+  stamp(g, new Part().disc(16, 10, 6, 6, 'g'));
+  stamp(g, new Part().set(13, 9, 'e').set(14, 10, 'e').set(14, 8, 'e').set(12, 10, 'e').set(12, 8, 'e').set(18, 9, 'e').set(19, 10, 'e').set(19, 8, 'e').set(17, 10, 'e').set(17, 8, 'e').rect(13, 13, 6, 1, 'l'), false);
+  return c;
+}
+const dummyImg = makeDummy();
+const dummyWhite = (() => { const c = makeCanvas(32, 40), g = c.getContext('2d'); g.drawImage(dummyImg, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, 32, 40); return c; })();
+const dummies = [[78, 74], [236, 66], [226, 154]].map(([x, y]) => ({ x, y, hit: 0, side: 1, hits: 0 }));
+
+const player = { x: 150, y: 116, dir: 'down', state: 'idle', frame: 0, t: 0, vx: 0, vy: 0, combo: 0, queued: false, rollBuffer: false };
+const keys = new Set();
+let particles = [], ghosts = [], shake = 0, freeze = 0, mouse = { x: 150, y: 160 };
+
+const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+function input() {
+  let x = 0, y = 0;
+  for (const k of keys) if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; }
+  x = Math.sign(x); y = Math.sign(y);
+  const n = Math.hypot(x, y) || 1;
+  return [x / n, y / n];
+}
+const facing = (x, y) => Math.abs(x) >= Math.abs(y) * 0.999 ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down');
+const VEC = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+
+function setState(s) { player.state = s; player.frame = 0; player.t = 0; }
+function dust(x, y, n, spread) {
+  for (let i = 0; i < n; i++) particles.push({ x: x + (Math.random() - .5) * spread, y: y + (Math.random() - .5) * 3, vx: (Math.random() - .5) * 26, vy: -Math.random() * 16, life: .25 + Math.random() * .25, c: '#cdbf94', s: 2 });
+}
+function attack() {
+  if (player.state === 'roll') return;
+  if (player.state.startsWith('attack')) { if (player.frame >= 1) player.queued = true; return; }
+  player.dir = facing(mouse.x - player.x, mouse.y - (player.y - 10));
+  player.combo = 0; setState('attack');
+}
+function roll() {
+  if (player.state === 'roll') return;
+  if (player.state.startsWith('attack') && player.frame < 3) { player.rollBuffer = true; return; }
+  const [ix, iy] = input();
+  if (ix || iy) player.dir = facing(ix, iy);
+  [player.vx, player.vy] = ix || iy ? [ix, iy] : VEC[player.dir];
+  player.queued = player.rollBuffer = false;
+  setState('roll'); dust(player.x, player.y, 8, 10);
+}
+function hitCheck() {
+  const [dx, dy] = VEC[player.dir];
+  for (const d of dummies) {
+    const rx = d.x - player.x, ry = d.y - player.y;
+    const forward = rx * dx + ry * dy, lateral = Math.abs(rx * dy - ry * dx);
+    if (forward > -4 && forward < 30 && lateral < 20) {
+      d.hit = .35; d.side = Math.sign(rx) || 1; d.hits++;
+      shake = .14; freeze = .06;
+      for (let i = 0; i < 14; i++) particles.push({ x: d.x, y: d.y - 14, vx: (Math.random() - .5) * 130 + dx * 40, vy: (Math.random() - .7) * 110, life: .18 + Math.random() * .25, c: ['#fff', '#f2c14e', '#ffdf8a'][i % 3], s: i < 4 ? 2 : 1 });
+    }
+  }
+}
+function move(vx, vy, dt) {
+  const tryAt = (x, y) => x > 10 && x < W - 10 && y > 28 && y < H - 3 && !dummies.some(d => Math.abs(d.x - x) < 10 && Math.abs(d.y - y) < 6);
+  if (tryAt(player.x + vx * dt, player.y)) player.x += vx * dt;
+  if (tryAt(player.x, player.y + vy * dt)) player.y += vy * dt;
+}
+
+function update(dt) {
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+  ghosts.forEach(g => g.life -= dt); ghosts = ghosts.filter(g => g.life > 0);
+  dummies.forEach(d => d.hit = Math.max(0, d.hit - dt));
+  shake = Math.max(0, shake - dt);
+  if (freeze > 0) { freeze -= dt; return; } // hit stop
+
+  const [ix, iy] = input();
+  if (player.state === 'idle' || player.state === 'walk') {
+    if (ix || iy) {
+      // keep the current facing on diagonals when it is still one of the held directions
+      const d = VEC[player.dir];
+      if (!(d[0] * ix > 0 || d[1] * iy > 0)) player.dir = facing(ix, iy);
+      if (player.state !== 'walk') setState('walk');
+      move(ix * 58, iy * 58, dt);
+    } else if (player.state !== 'idle') setState('idle');
+  } else if (player.state === 'roll') {
+    const k = player.frame < 6 ? 150 : 45;
+    move(player.vx * k, player.vy * k, dt);
+    if (player.frame > 0 && player.frame < 6 && (ghosts.length === 0 || ghosts[ghosts.length - 1].life < .12))
+      ghosts.push({ img: FRAMES.roll[player.dir][player.frame], x: player.x, y: player.y, life: .16 });
+  } else if (player.frame === 2 || player.frame === 3) {
+    const [dx, dy] = VEC[player.dir];
+    move(dx * (player.frame === 2 ? 45 : 18), dy * (player.frame === 2 ? 45 : 18), dt);
+  }
+
+  const anim = ANIMS[player.state];
+  player.t += dt * 1000;
+  while (player.t >= anim.ms[player.frame]) {
+    player.t -= anim.ms[player.frame];
+    player.frame++;
+    if (player.state === 'walk' && (player.frame === 4 || player.frame === 8)) dust(player.x, player.y, 2, 4);
+    if (player.state.startsWith('attack')) {
+      if (player.frame === 2) hitCheck();
+      if (player.frame === 3 && player.rollBuffer) { player.state = 'idle'; roll(); return; }
+      if (player.frame === 4 && player.queued) {
+        player.queued = false; player.combo ^= 1;
+        player.dir = facing(mouse.x - player.x, mouse.y - (player.y - 10));
+        setState(player.combo ? 'attack2' : 'attack'); return;
+      }
+    }
+    if (player.state === 'roll' && player.frame === 6) dust(player.x, player.y, 10, 14);
+    if (player.frame >= anim.ms.length) {
+      if (anim.loop) player.frame = 0;
+      else { const c = player.t; setState(ix || iy ? 'walk' : 'idle'); player.t = c; return; }
+    }
+  }
+}
+
+function shadow(x, y, rx) {
+  ctx.fillStyle = 'rgba(20,14,35,.32)';
+  ctx.fillRect(x - rx, y - 1, rx * 2, 3);
+  ctx.fillRect(x - rx + 2, y - 2, rx * 2 - 4, 5);
+}
+function render() {
+  ctx.save();
+  if (shake > 0) ctx.translate(Math.round((Math.random() - .5) * 3), Math.round((Math.random() - .5) * 3));
+  ctx.drawImage(ground, 0, 0);
+  for (const g of ghosts) { ctx.globalAlpha = g.life * 2.5; ctx.drawImage(g.img, Math.round(g.x) - CX, Math.round(g.y) - FEET); }
+  ctx.globalAlpha = 1;
+  const actors = dummies.map(d => ({
+    y: d.y, draw() {
+      shadow(d.x, d.y, 9);
+      const lean = d.hit > 0 ? Math.sin(d.hit * 45) * d.hit * 0.7 * d.side : 0;
+      ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(lean);
+      ctx.drawImage(d.hit > .28 ? dummyWhite : dummyImg, -16, -37);
+      ctx.restore();
+    }
+  }));
+  actors.push({
+    y: player.y, draw() {
+      const x = Math.round(player.x), y = Math.round(player.y);
+      shadow(x, y, 8);
+      ctx.drawImage(FRAMES[player.state][player.dir][player.frame], x - CX, y - FEET);
+    }
+  });
+  actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
+  for (const p of particles) { ctx.fillStyle = p.c; ctx.fillRect(p.x | 0, p.y | 0, p.s, p.s); }
+  ctx.restore();
+}
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (MOVE[e.code] || e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space') { if (!e.repeat) roll(); }
+  else keys.add(e.code); // physical key codes, so any keyboard layout works
+});
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('blur', () => keys.clear());
+function aim(e) { const r = game.getBoundingClientRect(); mouse = { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+game.addEventListener('pointermove', aim);
+game.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); game.focus(); aim(e); attack(); });
+game.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- animation viewer + export ---------- */
+const DIR_NAMES = { down: 'Вниз', left: 'Влево', right: 'Вправо', up: 'Вверх' };
+const viewer = document.getElementById('viewer'), previews = [];
+viewer.innerHTML = '<div></div>' + DIRS.map(d => '<b>' + DIR_NAMES[d] + '</b>').join('');
+for (const [key, a] of Object.entries(ANIMS)) {
+  viewer.insertAdjacentHTML('beforeend', '<b>' + a.name + '</b>');
+  for (const d of DIRS) {
+    const c = makeCanvas(F, F); viewer.appendChild(c);
+    previews.push({ g: c.getContext('2d'), key, d });
+  }
+}
+let clock = 0;
+function renderViewer() {
+  for (const v of previews) {
+    const ms = ANIMS[v.key].ms;
+    const total = ms.reduce((a, b) => a + b, 0) + (ANIMS[v.key].loop ? 0 : 300);
+    let t = clock % total, i = 0;
+    while (i < ms.length - 1 && t >= ms[i]) t -= ms[i++];
+    v.g.clearRect(0, 0, F, F);
+    v.g.drawImage(FRAMES[v.key][v.d][i], 0, 0);
+  }
+}
+function download(name, url) { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+function rows() { return Object.keys(ANIMS).flatMap(k => DIRS.map(d => [k, d])); }
+function buildSheet() {
+  const list = rows(), sheet = makeCanvas(F * 8, F * list.length), g = sheet.getContext('2d');
+  list.forEach(([k, d], y) => FRAMES[k][d].forEach((f, x) => g.drawImage(f, x * F, y * F)));
+  return sheet;
+}
+document.getElementById('png').onclick = () => download('pixel_hero.png', buildSheet().toDataURL('image/png'));
+document.getElementById('json').onclick = () => {
+  const data = {
+    image: 'pixel_hero.png', frameWidth: F, frameHeight: F, pivot: { x: CX, y: FEET },
+    animations: rows().map(([k, d], row) => ({ name: k + '_' + d, row, frames: ANIMS[k].ms.length, durationsMs: ANIMS[k].ms, loop: !!ANIMS[k].loop }))
+  };
+  download('pixel_hero.json', URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })));
+};
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000) * Number(document.getElementById('speed').value);
+  last = now; clock += dt * 1000;
+  update(dt); render(); renderViewer();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__hero = { buildSheet, player, dummies };
+</script>
+</body>
+</html>
