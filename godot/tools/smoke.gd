@@ -66,6 +66,8 @@ func _physics_process(_dt: float) -> void:
 			Input.action_release(a)
 			holds.erase(a)
 	var p: Node2D = game.player
+	if frame % 1200 == 0:
+		report("at x=%d y=%d %s boss=%s %d" % [p.position.x, p.position.y, p.state, game.boss.state, game.boss.hp])
 	var now := "%s/%d" % [game.mode, game.lesson]
 	if game.mode == "cutscene":
 		now = "cutscene/%d" % game.slide_n
@@ -122,6 +124,7 @@ func _play(p: Node2D) -> void:
 		return
 	if p.state != "dead":
 		p.hp = maxf(p.hp, 80.0)
+		p.inv = maxf(p.inv, 0.2)    # no knockback: an upyr guarding a pit can loop the bot
 	if game.checkpoint < Level.IDOL and absf(x - Level.IDOL) < 30:
 		move(0)
 		tap("pray")
