@@ -70,6 +70,30 @@ func _ready() -> void:
 	for n in 60:
 		show.tick(1.0 / 60, 0.0, false, false, false)
 	expect(show.fade.color.a == 0.0 and hero.position.x == show.get_node("Старт").position.x, "the level fades in with Lumi outside her house")
+	# the owl steps out of a portal, speaks, and leaves
+	expect(show.talking(), "the owl appears at the start")
+	for n in 90:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 1.0, false, false, false)
+	expect(show.owl.state == "talk" and show.dialog.visible and hero.position.x == show.get_node("Старт").position.x, "Lumi listens to the owl")
+	if DisplayServer.get_name() != "headless":
+		for n in 90:
+			show.tick(1.0 / 60, 0.0, false, false, false)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var talk := get_viewport().get_texture().get_image()
+		talk.resize(480, 270, Image.INTERPOLATE_NEAREST)
+		talk.save_jpg("user://shot_owl.jpg", 0.5)
+	for n in 6:
+		show.tick(1.0 / 60, 0.0, true, false, false)
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	for n in 120:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(not show.owl.busy() and not show.dialog.visible, "the owl goes back through the portal")
+	# the other lessons are tried one by one below
+	for id in ["blot", "колючки", "дым", "end"]:
+		show.told[id] = true
 	show.invulnerable = 999.0
 	var x := hero.position.x
 	for n in 30:
@@ -88,8 +112,8 @@ func _ready() -> void:
 	hero.position.x = 300.0
 	show.tick(1.0 / 60, 0.0, false, true, false, true)
 	expect(not hero.rolling and not hero.using_skill, "locked skills do nothing")
-	expect(show.tutorial.panel.visible and show.tutorial.words.text != "", "a training hint is shown")
-	expect(show.stars.size() == 15 and show.islets.size() == 5 and show.walls.size() == 2, "the training objects are in the level")
+	expect(show.skills.is_locked("roll") and show.skills.is_locked("light") and not show.skills.is_locked("tail"), "the HUD shows which skills are locked")
+	expect(show.stars.size() == 9 and show.islets.size() == 5 and show.walls.size() == 2, "the training objects are in the level")
 	show.toggle_menu()
 	expect(show.menu.visible and not show.talents.learn("roll"), "the talent tree opens; no stars, no talent")
 	show.toggle_menu()
@@ -110,6 +134,14 @@ func _ready() -> void:
 
 	# thorns stop her until she can roll
 	var thorns: Obstacle = show.walls[0]
+	show.told.erase("колючки")
+	hero.position.x = thorns.position.x - 250.0
+	show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(show.talking() and show.told.has("колючки"), "the owl explains the thorns")
+	show.skip_talk()
+	for n in 90:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
 	hero.position.x = thorns.position.x - 80.0
 	for n in 40:
 		show.tick(1.0 / 60, 1.0, false, false, false)
@@ -124,7 +156,9 @@ func _ready() -> void:
 		tree.resize(480, 270, Image.INTERPOLATE_NEAREST)
 		tree.save_jpg("user://shot_menu.jpg", 0.5)
 	show.menu.buttons.light.pressed.emit()
+	show.menu.buttons.power.pressed.emit()
 	show.toggle_menu()
+	expect(not show.talents.has("power"), "later talents wait for later levels")
 	expect(hero.can_roll and hero.can_skill and show.talents.stars == 0, "both skills are learned for 7 shards")
 	hero.art.scale.x = 1.0
 	show.tick(1.0 / 60, 0.0, false, false, false, true)
@@ -133,19 +167,19 @@ func _ready() -> void:
 		show.tick(1.0 / 60, 0.0, false, false, false)
 	expect(hero.position.x > thorns.position.x + thorns.half_width - 0.1, "a roll takes her through the thorns")
 
-	# the dark veil gives way only to the light
+	# the dark smoke gives way only to the light
 	var veil: Obstacle = show.walls[1]
 	hero.position.x = veil.position.x - 70.0
 	for n in 30:
 		show.tick(1.0 / 60, 1.0, false, false, false)
-	expect(hero.position.x <= veil.position.x - veil.half_width + 0.1, "the veil blocks the way")
+	expect(hero.position.x <= veil.position.x - veil.half_width + 0.1, "the smoke blocks the way")
 	show.tick(1.0 / 60, 0.0, false, true, false)
 	for n in 70:
 		await get_tree().process_frame
 		show.tick(1.0 / 60, 0.0, false, false, false)
 	for n in 50:
 		show.tick(1.0 / 60, 1.0, false, false, false)
-	expect(veil.gone and hero.position.x > veil.position.x + 40.0, "the light clears the veil")
+	expect(veil.gone and hero.position.x > veil.position.x + 40.0, "the light clears the smoke")
 
 	# three swipes destroy the blot, one health point each
 	expect(show.blots.size() == 3, "three blots are placed in the scene")
@@ -191,7 +225,9 @@ func _ready() -> void:
 		show.tick(1.0 / 60, 1.0, false, false, false)
 		await get_tree().process_frame
 	expect(hero.position.x > 1550.0 and show.camera.position.x > 1500.0, "the camera follows Lumi")
-	expect(not blot.alive() or blot.health == 3, "the blot comes back whole")
+	for n in 200:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(not blot.alive(), "a burst blot stays gone")
 	for id in ["jump", "land", "attack", "roll", "light", "blot_hit", "blot_pop", "star", "learn"]:
 		expect(show.sound.played.has(id), "the sound %s is played" % id)
 	expect(show.sound.music.stream != null and show.sound.music.playing, "the island music plays")

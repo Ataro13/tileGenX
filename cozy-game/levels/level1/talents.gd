@@ -2,15 +2,17 @@
 class_name Talents
 extends RefCounted
 
+# "level" is the level on which the Tree lets Lumi learn the talent.
 const LIST := {
-	"tail":  {"name": "Удар хвостом", "cost": 0, "needs": "", "text": "J или клик. Уже открыт."},
-	"roll":  {"name": "Кувырок", "cost": 3, "needs": "tail", "text": "Shift. Проскакивает сквозь колючки и кляксы."},
-	"light": {"name": "Свет", "cost": 4, "needs": "tail", "text": "E. Разгоняет тьму и жжёт кляксы рядом."},
-	"power": {"name": "Сильный хвост", "cost": 2, "needs": "tail", "text": "Один удар хвостом бьёт как два."},
-	"heart": {"name": "Крепкое сердце", "cost": 3, "needs": "roll", "text": "Ещё одно сердечко."},
-	"glow":  {"name": "Широкий свет", "cost": 3, "needs": "light", "text": "Свет достаёт дальше и жжёт сильнее."},
+	"tail":  {"name": "Удар хвостом", "cost": 0, "needs": "", "level": 1, "text": "J или клик. Уже открыт."},
+	"roll":  {"name": "Кувырок", "cost": 3, "needs": "tail", "level": 1, "text": "Shift. Проскакивает под колючками и сквозь клякс."},
+	"light": {"name": "Свет", "cost": 4, "needs": "roll", "level": 1, "text": "E. Разгоняет тёмный дым и жжёт кляксы рядом."},
+	"power": {"name": "Сильный хвост", "cost": 3, "needs": "tail", "level": 2, "text": "Один удар хвостом бьёт как два."},
+	"heart": {"name": "Крепкое сердце", "cost": 4, "needs": "roll", "level": 2, "text": "Ещё одно сердечко."},
+	"glow":  {"name": "Широкий свет", "cost": 5, "needs": "light", "level": 3, "text": "Свет достаёт дальше и жжёт сильнее."},
 }
 
+var level := 1
 var stars := 0
 var open := {"tail": true}
 
@@ -22,6 +24,8 @@ func refusal(id: String) -> String:
 	var talent: Dictionary = LIST[id]
 	if has(id):
 		return "Уже открыт"
+	if talent.level > level:
+		return "Откроется на уровне %d" % talent.level
 	if talent.needs != "" and not has(talent.needs):
 		return "Сначала: %s" % LIST[talent.needs].name
 	if stars < talent.cost:

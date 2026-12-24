@@ -54,3 +54,8 @@ jobs:
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_menu.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_menu.%02d::%s\n", NR, $0 }'
+      - name: Owl screenshot into annotations
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_owl.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_owl.%02d::%s\n", NR, $0 }'

@@ -28,12 +28,16 @@ var down_time := 0.0             # > 0 while Lumi lies fainted
 const DOWN_SECONDS := 2.8
 var talents := Talents.new()
 var menu := TalentMenu.new(talents)
-var tutorial := Tutorial.new()
+var owl := Owl.new()
+var dialog := Dialog.new()
+var skills := SkillBar.new(talents)
+var told := {}                   # things the owl has already explained
 var help := Label.new()
 var stars: Array[StarShard] = []
 var islets: Array[Islet] = []
 var walls: Array[Obstacle] = []
 var rewarded := {}               # blots that have already given their shard
+var lesson_lines: Array = []
 var light_id := 0                # negative, so a burst never looks like a tail swipe
 
 func _ready() -> void:
@@ -64,14 +68,19 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
-	help.position = Vector2(12, 512)
+	help.position = Vector2(626, 514)
+	help.text = "A/D — бег · Пробел — прыжок · M — звук"
+	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
 	fade.size = Vector2(960, 540)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(fade)
-	add_child(tutorial)
+	add_child(dialog)
+	hud.add_child(skills)
+	add_child(owl)
+	move_child(owl, hero.get_index())
 	add_child(menu)
 	menu.learned.connect(_on_learned)
 	# coming from the cutscene the level fades in
@@ -98,12 +107,7 @@ func _add_training() -> void:
 func _apply_talents() -> void:
 	hero.can_roll = talents.has("roll")
 	hero.can_skill = talents.has("light")
-	var keys := "A/D — бег · Пробел — прыжок · J — удар хвостом"
-	if hero.can_roll:
-		keys += " · Shift — кувырок"
-	if hero.can_skill:
-		keys += " · E — свет"
-	help.text = keys + " · I — таланты · M — звук"
+	skills.refresh()
 
 func _on_learned(id: String) -> void:
 	_apply_talents()
@@ -153,28 +157,78 @@ func _standing_height() -> float:
 			height = minf(height, islet.position.y)
 	return height
 
-func _hint() -> String:
+# What the owl wants to say here: {id, lines, limit}, or nothing.
+func _lesson() -> Dictionary:
 	var x := hero.position.x
-	if hero.dead:
-		return ""
+	if not told.has("start"):
+		return {"id": "start", "lines": [
+			"Ух-ху! Проснулась, Луми? Землетрясение разбудило весь остров.",
+			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд: ими растёт Древо талантов."]}
+	if not told.has("blot"):
+		for enemy in blots:
+			var ahead := enemy.position.x - x
+			if enemy.alive() and ahead > 0.0 and ahead < 250.0:
+				return {"id": "blot", "limit": enemy.position.x - 70.0, "lines": [
+					"Это Клякса забвения. Ударь её хвостом: J или клик мышью.",
+					"Три удара — и она рассеется навсегда."]}
 	for wall in walls:
-		if wall.gone or absf(x - wall.position.x) > 230.0 or x > wall.position.x:
+		var id: String = wall.kind
+		if told.has(id) or wall.gone or x > wall.position.x or wall.position.x - x > 300.0:
 			continue
-		if wall.kind == "колючки":
-			return "Shift — кувырок. Прокатитесь под колючками!" if talents.has("roll") else "Колючки не перепрыгнуть. Нажмите I и откройте Кувырок (3 осколка)."
-		return "Нажмите E — свет разгонит тьму." if talents.has("light") else "Тьму хвостом не ударить. Нажмите I и откройте Свет (4 осколка)."
-	for enemy in blots:
-		if enemy.alive() and not rewarded.has(enemy) and absf(enemy.position.x - x) < 220.0:
-			return "Клякса! J или клик — удар хвостом. Прыжком её можно обойти."
-	if not talents.has("roll") and talents.stars >= 3:
-		return "Осколков хватает! Нажмите I — откройте Кувырок в Древе талантов."
-	if x < 430.0:
-		return "A / D — идти. Соберите осколки звёзд: за них открываются навыки."
-	if x < 720.0:
-		return "Пробел — прыжок. На островки можно запрыгнуть."
-	if x > length - 220.0:
-		return "Конец тестового участка. Дальше уровень ещё строится."
-	return ""
+		var lines: Array = []
+		var skill := "roll" if id == "колючки" else "light"
+		var cost: int = Talents.LIST[skill].cost
+		if id == "колючки":
+			lines = ["Колючие лозы! Не пройти и не перепрыгнуть… Но внизу есть низкий лаз."]
+		else:
+			lines = ["Дым забвения. Хвост проходит сквозь него, ему страшен только свет."]
+		if not talents.has(skill):
+			lines.append("Нажми I и открой в Древе «%s» — это %d осколка." % [Talents.LIST[skill].name, cost])
+			if talents.stars < cost:
+				lines.append("Осколков пока мало. Поищи их на островках позади.")
+		lines.append("Потом жми Shift — и кувырком под лозы!" if id == "колючки" else "Потом нажми E — пусть станет светло!")
+		return {"id": id, "limit": wall.position.x - wall.half_width - 40.0, "lines": lines}
+	if not told.has("end") and x > length - 340.0:
+		return {"id": "end", "lines": [
+			"Умница! Здесь тропа пока обрывается.",
+			"Остальные таланты Древо откроет на следующих островах. Ух-ху!"]}
+	return {}
+
+func _teach() -> void:
+	if owl.busy() or hero.dead or fade.color.a > 0.1 or hero.position.y < hero.floor_y or hero.rolling:
+		return
+	var lesson := _lesson()
+	if lesson.is_empty():
+		return
+	told[lesson.id] = true
+	var x := minf(hero.position.x + 150.0, lesson.get("limit", length - 100.0))
+	owl.appear(Vector2(maxf(x, hero.position.x + 60.0), ground_y))
+	hero.art.scale.x = 1.0
+	lesson_lines = lesson.lines
+
+func talking() -> bool:
+	return owl.state in ["open", "out", "talk"]
+
+func skip_talk() -> void:
+	dialog.visible = false
+	lesson_lines = []
+	owl.leave()
+
+# While the owl speaks the world waits: Lumi stands and listens.
+func _listen(delta: float, next: bool) -> void:
+	if owl.state == "talk" and not dialog.visible and not lesson_lines.is_empty():
+		dialog.start(lesson_lines)
+		lesson_lines = []
+		sound.play("pop")
+	elif dialog.visible and next:
+		if dialog.advance():
+			sound.play("pop")
+		else:
+			owl.leave()
+	dialog.step(delta)
+	owl.talking = dialog.typing()
+	hero.floor_y = _standing_height()
+	hero.step(delta, 0.0, false, false)
 
 func _fireflies() -> CPUParticles2D:
 	var motes := CPUParticles2D.new()
@@ -212,24 +266,39 @@ func _physics_process(delta: float) -> void:
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE))
 		_pressed_now("attack", attack)
 		return
-	if not hero.can_roll and (Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)) \
-			or not hero.can_skill and Input.is_physical_key_pressed(KEY_E):
-		tutorial.say("Этот навык ещё не открыт. Нажмите I — Древо талантов.")
+	if not talking():
+		if not hero.can_roll and (Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)):
+			skills.nudge("roll")
+		if not hero.can_skill and Input.is_physical_key_pressed(KEY_E):
+			skills.nudge("light")
+	elif Input.is_physical_key_pressed(KEY_ESCAPE):
+		skip_talk()
+	var enter := _pressed_now("enter", Input.is_physical_key_pressed(KEY_ENTER))
 	tick(delta, float(right) - float(left),
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE)),
 		_pressed_now("skill", Input.is_physical_key_pressed(KEY_E)),
 		_pressed_now("attack", attack),
-		_pressed_now("roll", Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)))
+		_pressed_now("roll", Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)),
+		enter)
 
 func toggle_menu() -> void:
-	if hero.dead and not menu.visible:
+	if (hero.dead or talking()) and not menu.visible:
 		return
 	menu.toggle()
 	hero.process_mode = Node.PROCESS_MODE_DISABLED if menu.visible else Node.PROCESS_MODE_INHERIT
 	sound.play("pop")
 
-func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false) -> void:
+func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false, next := false) -> void:
 	time += delta
+	skills.step(delta)
+	owl.step(delta)
+	for wall in walls:
+		wall.step(delta)
+	for shard in stars:
+		shard.step(delta)
+	if talking():
+		_listen(delta, next or jump or attack)
+		return
 	if down_time > 0.0:
 		# darken over the last moment, then wake up at the start
 		down_time -= delta
@@ -246,15 +315,13 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	hero.floor_y = _standing_height()
 	hero.step(delta, axis, jump, skill, attack, roll)
 	for wall in walls:
-		wall.step(delta)
 		hero.position.x = wall.block(before, hero.position.x, hero.rolling, hero.facing())
 	for shard in stars:
-		shard.step(delta)
 		if not shard.taken and not hero.dead and absf(shard.position.x - hero.position.x) < 30.0 \
 				and absf(shard.position.y - (hero.position.y - 40.0)) < 48.0:
 			shard.take()
 			_gain_star()
-	tutorial.show_hint(delta, _hint())
+	_teach()
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	# the cloud whale drifts and bobs around the place it was put
 	if whale:

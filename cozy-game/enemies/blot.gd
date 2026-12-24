@@ -1,5 +1,5 @@
 # A "blot of oblivion", the first shadow: it creeps about and bursts into
-# sparks after three swipes of the tail. It does not hurt the hero yet.
+# sparks after three swipes of the tail, for good.
 @tool
 class_name Blot
 extends Node2D
@@ -7,6 +7,7 @@ extends Node2D
 @export var max_health := 3
 @export var speed := 36.0
 @export var roam := 75.0
+@export var respawns := false     # a burst blot normally stays gone
 @export var respawn_time := 2.0
 @export var limit_x := 930.0
 
@@ -55,6 +56,9 @@ func step(delta: float) -> void:
 		s.p += s.v * delta
 	sparks = sparks.filter(func(s): return s.t > 0.0)
 	if not alive():
+		if not respawns:
+			queue_redraw()
+			return
 		away -= delta
 		if away <= 0.0:
 			health = max_health

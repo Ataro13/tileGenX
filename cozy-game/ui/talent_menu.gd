@@ -4,9 +4,9 @@ extends CanvasLayer
 
 signal learned(id: String)
 
-# where each talent sits on the tree
-const PLACES := {"tail": Vector2(480, 400), "roll": Vector2(300, 285), "light": Vector2(660, 285),
-	"power": Vector2(480, 235), "heart": Vector2(220, 140), "glow": Vector2(740, 140)}
+# where each talent hangs on the Tree
+const PLACES := {"tail": Vector2(480, 396), "roll": Vector2(360, 298), "light": Vector2(530, 214),
+	"power": Vector2(626, 310), "heart": Vector2(236, 204), "glow": Vector2(682, 134)}
 
 var talents: Talents
 var root := Control.new()
@@ -23,26 +23,64 @@ func _init(owned: Talents) -> void:
 	var back := TextureRect.new()
 	back.texture = load("res://ui/talents.png")
 	root.add_child(back)
-	lines.draw.connect(_draw_lines)
+	lines.draw.connect(_draw_vines)
 	root.add_child(lines)
-	_label(Vector2(0, 30), 960, 26, "Древо талантов")
-	_label(Vector2(0, 66), 960, 16, "").name = "stars"
-	stars = root.get_node("stars")
+	_plank(Rect2(330, 14, 300, 74))
+	_label(Vector2(330, 20), 300, 26, "Древо талантов")
+	var shard := TextureRect.new()
+	shard.texture = load("res://levels/level1/training/star.png")
+	shard.position = Vector2(394, 56)
+	root.add_child(shard)
+	stars = _label(Vector2(418, 58), 170, 16, "")
 	for id in PLACES:
 		var button := Button.new()
-		button.icon = load("res://ui/talent_%s.png" % id)
-		button.position = PLACES[id] - Vector2(32, 32)
-		button.size = Vector2(64, 64)
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.position = PLACES[id] - Vector2(40, 40)
+		button.size = Vector2(80, 80)
+		for style in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+		var ring := TextureRect.new()
+		ring.name = "ring"
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(ring)
+		var icon := TextureRect.new()
+		icon.name = "icon"
+		icon.texture = load("res://ui/talent_%s.png" % id)
+		icon.position = (Vector2(80, 80) - icon.texture.get_size()) / 2.0
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(icon)
+		if Talents.LIST[id].level > talents.level:
+			var lock := TextureRect.new()
+			lock.texture = load("res://ui/lock.png")
+			lock.position = Vector2(42, 40)
+			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(lock)
 		button.pressed.connect(_choose.bind(id))
 		button.focus_entered.connect(_describe.bind(id))
 		button.mouse_entered.connect(button.grab_focus)
+		button.draw.connect(_draw_focus.bind(button))
+		button.focus_entered.connect(button.queue_redraw)
+		button.focus_exited.connect(button.queue_redraw)
 		root.add_child(button)
 		buttons[id] = button
-		names[id] = _label(PLACES[id] + Vector2(-110, 34), 220, 14, "")
-	info = _label(Vector2(130, 456), 700, 16, "")
-	_label(Vector2(0, 508), 960, 13, "Стрелки или мышь — выбрать · Enter или клик — открыть · I или Esc — закрыть")
+		names[id] = _label(PLACES[id] + Vector2(-100, 38), 200, 14, "")
+	_plank(Rect2(150, 462, 660, 62))
+	info = _label(Vector2(166, 470), 628, 15, "")
+	_label(Vector2(150, 502), 660, 11, "Стрелки или мышь — выбрать · Enter или клик — открыть · I или Esc — закрыть")
 	add_child(root)
+
+func _plank(rect: Rect2) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.24, 0.13, 0.1, 0.94)
+	box.border_color = Color("c8843c")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(14)
+	box.shadow_color = Color(0, 0, 0, 0.45)
+	box.shadow_size = 6
+	var plank := Panel.new()
+	plank.add_theme_stylebox_override("panel", box)
+	plank.position = rect.position
+	plank.size = rect.size
+	root.add_child(plank)
 
 func _label(at: Vector2, width: float, font: int, text: String) -> Label:
 	var label := Label.new()
@@ -52,19 +90,11 @@ func _label(at: Vector2, width: float, font: int, text: String) -> Label:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font)
 	label.add_theme_color_override("font_color", Color("fff4d6"))
-	label.add_theme_color_override("font_outline_color", Color("140c24"))
+	label.add_theme_color_override("font_outline_color", Color("24101c"))
 	label.add_theme_constant_override("outline_size", 6)
 	label.text = text
 	root.add_child(label)
 	return label
-
-func _style(fill: Color, border: Color, width := 3) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.set_corner_radius_all(14)
-	return box
 
 func toggle() -> void:
 	visible = not visible
@@ -80,21 +110,39 @@ func refresh() -> void:
 		var mine := talents.has(id)
 		var ready := talents.refusal(id) == ""
 		var button: Button = buttons[id]
-		var fill := Color("5a3c16") if mine else (Color("17324a") if ready else Color("1c1630"))
-		var border := Color("ffd054") if mine else (Color("7fe0ff") if ready else Color("5a5078"))
-		button.add_theme_stylebox_override("normal", _style(fill, border))
-		button.add_theme_stylebox_override("hover", _style(fill.lightened(0.15), border))
-		button.add_theme_stylebox_override("pressed", _style(fill.lightened(0.25), border))
-		button.add_theme_stylebox_override("focus", _style(Color(0, 0, 0, 0), Color.WHITE, 4))
-		button.modulate = Color.WHITE if mine or ready else Color(0.7, 0.7, 0.78)
-		names[id].text = talent.name + ("" if mine else " · %d" % talent.cost)
+		button.get_node("ring").texture = load("res://ui/slot_%s.png" % ("owned" if mine else ("ready" if ready else "locked")))
+		button.get_node("icon").modulate = Color.WHITE if mine or ready else Color(0.55, 0.52, 0.68)
+		var tag := ""
+		if not mine:
+			tag = " · уровень %d" % talent.level if talent.level > talents.level else " · %d ★" % talent.cost
+		names[id].text = talent.name + tag
 	lines.queue_redraw()
 
-func _draw_lines() -> void:
+# living branches between a talent and the one it grows from
+func _draw_vines() -> void:
 	for id in PLACES:
 		var parent: String = Talents.LIST[id].needs
-		if parent != "":
-			lines.draw_line(PLACES[parent], PLACES[id], Color("ffd054") if talents.has(id) else Color("6a5e90"), 5.0)
+		if parent == "":
+			continue
+		var a: Vector2 = PLACES[parent]
+		var b: Vector2 = PLACES[id]
+		var bend := (b - a).orthogonal().normalized() * 18.0
+		var points := PackedVector2Array()
+		for i in 21:
+			var t := i / 20.0
+			points.append(a.lerp(b, t) + bend * sin(t * PI))
+		var alive := talents.has(id)
+		lines.draw_polyline(points, Color("24101c"), 12.0)
+		lines.draw_polyline(points, Color("ffd054") if alive else Color("8a5a34"), 6.0)
+		for i in [5, 9, 13, 16]:
+			var side := 1.0 if i % 2 else -1.0
+			var at := points[i] + bend.normalized() * side * 8.0
+			lines.draw_rect(Rect2(at - Vector2(5, 3), Vector2(10, 7)), Color("24101c"))
+			lines.draw_rect(Rect2(at - Vector2(3, 2), Vector2(7, 4)), Color("a8dc48") if alive else Color("6e8c3c"))
+
+func _draw_focus(button: Button) -> void:
+	if button.has_focus():
+		button.draw_arc(Vector2(40, 40), 43.0, 0.0, TAU, 40, Color.WHITE, 3.0)
 
 func _describe(id: String) -> void:
 	var why := talents.refusal(id)
