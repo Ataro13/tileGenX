@@ -38,6 +38,13 @@ func _ready() -> void:
 	health = max_health
 	time = fmod(position.x, 7.0)    # so that they do not breathe in step
 
+# gone without a fight (beaten before the game was saved)
+func vanish() -> void:
+	health = 0
+	away = respawn_time
+	respawns = false
+	queue_redraw()
+
 func alive() -> bool:
 	return away <= 0.0
 

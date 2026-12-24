@@ -7,6 +7,9 @@ var played := {}            # how often each sound was asked for (the check scen
 var cache := {}
 
 func _init() -> void:
+	Settings.setup()
+	process_mode = Node.PROCESS_MODE_ALWAYS    # plays on in the pause menu
+	music.bus = "Music"
 	music.volume_db = -9.0
 	add_child(music)
 
@@ -16,6 +19,7 @@ func play(id: String, volume_db := 0.0, pitch := 1.0) -> void:
 		cache[id] = load("res://audio/%s.wav" % id)
 	var one := AudioStreamPlayer.new()
 	one.stream = cache[id]
+	one.bus = "Sfx"
 	one.volume_db = volume_db
 	one.pitch_scale = pitch
 	one.finished.connect(one.queue_free)

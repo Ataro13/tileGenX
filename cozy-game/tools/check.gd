@@ -114,7 +114,7 @@ func _ready() -> void:
 	expect(show.length == 10016.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
 	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
 	var layer: TileMapLayer = show.get_node("Уровень/Земля")
-	expect(show.length == 10016.0 and show.map.columns.size() >= 290 and show.map.water.size() > 100, "the painted tiles are read")
+	expect(show.length == 10016.0 and show.map.columns.size() >= 290 and show.map.water_cells() > 100, "the painted tiles are read")
 	expect(layer.get_cell_tile_data(Vector2i(10, 14)) != null and layer.get_cell_tile_data(Vector2i(10, 14)).terrain == 0, "ground tiles belong to the terrain")
 	# autotiling: paint a block in the empty sky and see that Godot picks the right pieces
 	var trial := TileMapLayer.new()
@@ -279,5 +279,60 @@ func _ready() -> void:
 	await run.call(200)
 	expect(not hero.dead and show.health == 3 and hero.position.x == 8736.0, "and wakes at the last checkpoint")
 	await shot.call("level")
+	# the pause menu and the three save slots
+	SaveGame.folder = "user://check_"
+	for slot in [1, 2, 3]:
+		DirAccess.remove_absolute(SaveGame.path(slot))
+	show.pause.open()
+	expect(get_tree().paused and show.pause.visible and show.pause.buttons.size() == 4, "the pause menu stops the game")
+	await shot.call("pause")
+	show.pause.show_page("load")
+	expect(show.pause.buttons[0].disabled, "empty slots cannot be loaded")
+	show.talents.stars = 6
+	show.health = 2
+	show.pause.show_page("save")
+	show.pause.buttons[1].pressed.emit()
+	var kept: Dictionary = SaveGame.read(2)
+	expect(int(kept.get("stars", 0)) == 6 and int(kept.health) == 2 and int(kept.level) == 1 and "light" in kept.talents \
+			and kept.beaten.size() >= 1 and kept.cleared.size() >= 1, "slot 2 keeps level, health and items")
+	await shot.call("slots")
+	show.pause.show_page("options")
+	Settings.music = 0.5
+	Settings.apply()
+	expect(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) - linear_to_db(0.5)) < 0.01 \
+			and show.sound.music.bus == &"Music", "music volume works")
+	Settings.music = 1.0
+	Settings.apply()
+	show.pause.back()
+	show.pause.back()
+	expect(not get_tree().paused and not show.pause.visible, "and it closes")
+	var again: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	Engine.set_meta("load", kept)
+	show.hide()
+	add_child(again)
+	again.set_physics_process(false)
+	expect(again.health == 2 and again.talents.stars == 6 and again.talents.has("light") and again.hero.can_roll, "a loaded game has her things")
+	expect(again.stars.filter(func(s): return s.taken).size() == kept.taken.size() \
+			and again.blots.filter(func(b): return not b.alive()).size() == kept.beaten.size() \
+			and again.walls.filter(func(w): return w.gone).size() == kept.cleared.size(), "and nothing comes back")
+	expect(again.hero.position == again.get_node("Старт").position, "from the start of the level")
+	again.queue_free()
+
+	# whatever is moved in the editor is there in the game
+	var moved_scene: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	moved_scene.get_node("Острова/ОстровЛевый").position = Vector2(1234, 222)
+	moved_scene.get_node("Уровень/Уступы").position = Vector2(0, -32)
+	var first_islet: Vector2 = moved_scene.get_node("Уровень/Уступы").get_child(0).position
+	moved_scene.get_node("Старт").position = Vector2(600, 450)
+	add_child(moved_scene)
+	moved_scene.set_physics_process(false)
+	moved_scene.camera.position.x = 2000.0
+	moved_scene.camera.force_update_scroll()
+	for n in 3:
+		await get_tree().process_frame
+	expect(moved_scene.get_node("Острова/ОстровЛевый").global_position == Vector2(1234, 222), "a far island stays where it is put")
+	expect(moved_scene.islets[0].global_position == first_islet + Vector2(0, -32) and moved_scene.islets[0].position == moved_scene.islets[0].global_position, "a moved group keeps its physics")
+	expect(moved_scene.hero.position == Vector2(600, 450), "she starts where the start marker is")
+	moved_scene.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

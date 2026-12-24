@@ -12,12 +12,12 @@ const DECOR := 3
 var origin := Vector2.ZERO
 var cell := Vector2(32, 32)
 var columns := {}            # column -> solid and ledge cells, top to bottom
-var water := {}              # cell -> true
+var water: Array = []        # [layer position, {cell -> true}] for every layer with water
 
 func add(layer: TileMapLayer) -> void:
 	if layer.tile_set == null:
 		return
-	origin = layer.position
+	var wet := {}
 	cell = Vector2(layer.tile_set.tile_size)
 	for at in layer.get_used_cells():
 		var data := layer.get_cell_tile_data(at)
@@ -25,17 +25,25 @@ func add(layer: TileMapLayer) -> void:
 			continue
 		var kind: int = data.get_custom_data("kind")
 		if kind == WATER:
-			water[at] = true
+			wet[at] = true
 		elif kind == SOLID or kind == LEDGE:
+			origin = layer.position      # where the ground layer stands
 			var column: Array = columns.get_or_add(at.x, [])
 			column.append({"row": at.y, "ledge": kind == LEDGE, "left": data.get_custom_data("left"),
 				"right": data.get_custom_data("right"), "slide": data.get_custom_data("slide")})
+	if not wet.is_empty():
+		water.append([layer.position, wet])
 	for column in columns.values():
 		column.sort_custom(func(a, b): return a.row < b.row)
 
 func is_water(point: Vector2) -> bool:
-	var at := ((point - origin) / cell).floor()
-	return water.has(Vector2i(at))
+	return water.any(func(layer): return layer[1].has(Vector2i(((point - layer[0]) / cell).floor())))
+
+func water_cells() -> int:
+	var total := 0
+	for layer in water:
+		total += layer[1].size()
+	return total
 
 # [top, bottom, slide] of everything solid at x
 func spans(x: float) -> Array:

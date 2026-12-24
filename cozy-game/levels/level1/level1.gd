@@ -5,6 +5,9 @@ extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
 const LIGHT_COOLDOWN := 7.0
+const LEVEL := 1
+# the layers of far things you can drag about; they stay exactly where you put them
+const FAR_LAYERS := ["ДальниеДомики", "Древо", "Китенок", "Острова"]
 var bottom := 800                # the lowest the camera looks, from the painted ground
 var top := 0
 
@@ -47,7 +50,17 @@ var lanterns: Array[Checkpoint] = []
 var wake := Vector2.ZERO         # where Lumi wakes up after fainting
 var map := LevelMap.new()
 var safe := Vector2.ZERO         # last firm ground, for climbing back out of a pit
+var pause := PauseMenu.new()
 var light_id := 0                # negative, so a burst never looks like a tail swipe
+
+# before the layers wake up and move themselves: no parallax for placed pictures,
+# so the game shows them where the editor does
+func _enter_tree() -> void:
+	for name in FAR_LAYERS:
+		var layer := get_node_or_null(NodePath(name)) as Parallax2D
+		if layer:
+			layer.scroll_offset = layer.position
+			layer.scroll_scale = Vector2.ONE
 
 func _ready() -> void:
 	_add_layout()
@@ -62,7 +75,9 @@ func _ready() -> void:
 			child.limit_x = length - 30.0
 			blots.append(child)
 	blot = blots[0] if blots else null
-	hero.position = Vector2(get_node("Старт").position.x, ground_y)
+	hero.position = get_node("Старт").position
+	var under := map.floor_at(hero.position.x, hero.position.y, 40.0)
+	hero.floor_y = under if under < LevelMap.NOTHING else hero.position.y
 	add_child(hero)
 	hero.setup(LUMI)
 	add_child(sound)
@@ -83,7 +98,7 @@ func _ready() -> void:
 	camera.make_current()
 	add_child(hud)
 	help.position = Vector2(528, 514)
-	help.text = "A/D — бег · Пробел — прыжок · W/S — уступы · M — звук"
+	help.text = "A/D — бег · Пробел — прыжок · W/S — уступы · Esc — меню"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
@@ -98,6 +113,13 @@ func _ready() -> void:
 	move_child(owl, hero.get_index())
 	add_child(menu)
 	menu.learned.connect(_on_learned)
+	add_child(pause)
+	pause.snapshot = snapshot
+	pause.closed.connect(_on_resume)
+	if Engine.has_meta("load"):
+		restore(Engine.get_meta("load"))
+		Engine.remove_meta("load")
+		fade.color.a = 1.0
 	# coming from the cutscene the level fades in
 	if Engine.get_meta("from_intro", false):
 		Engine.remove_meta("from_intro")
@@ -105,6 +127,9 @@ func _ready() -> void:
 
 # The painted layers and the objects on them are under the node "Уровень".
 func _add_layout() -> void:
+	# a group dragged as a whole: hand its shift down to the things in it
+	for name in ["Уровень", "Декорации", "Враги"]:
+		_flatten(get_node_or_null(NodePath(name)), Vector2.ZERO)
 	var ground: TileMapLayer = get_node("Уровень/Земля")
 	var used := ground.get_used_rect()
 	var cell := ground.tile_set.tile_size
@@ -129,6 +154,64 @@ func _add_layout() -> void:
 			blots.append(node)
 		elif node is Sprite2D and node.hframes > 1:
 			waterfalls.append(node)
+
+func _flatten(node: Node, shift: Vector2) -> void:
+	if node == null:
+		return
+	var plain: bool = node.get_class() == "Node2D" and (node.get_script() == null or node.name == &"Уровень")
+	if plain:
+		shift += node.position
+		node.position = Vector2.ZERO
+		for child in node.get_children():
+			_flatten(child, shift)
+	elif node is Node2D:
+		node.position += shift
+
+# what goes into a save slot
+func snapshot() -> Dictionary:
+	var root := get_node("Уровень")
+	var paths := func(things: Array, done: Callable) -> Array:
+		return things.filter(done).map(func(n: Node) -> String: return str(root.get_path_to(n)))
+	return {"level": LEVEL, "health": maxi(1, health), "stars": talents.stars, "talents": talents.open.keys(),
+		"told": told.keys(), "taken": paths.call(stars, func(s): return s.taken),
+		"beaten": paths.call(blots, func(b): return not b.alive()),
+		"cleared": paths.call(walls, func(w): return w.gone)}
+
+# a loaded save: the level from its start, with everything she had
+func restore(data: Dictionary) -> void:
+	var root := get_node("Уровень")
+	talents.stars = int(data.get("stars", 0))
+	for id in data.get("talents", []):
+		if Talents.LIST.has(id):
+			talents.open[id] = true
+	if talents.has("heart") and hud.hearts.size() < max_health():
+		hud.add_heart()
+	health = clampi(int(data.get("health", MAX_HEALTH)), 1, max_health())
+	for id in data.get("told", []):
+		told[id] = true
+	# (objects moved, added or deleted in the editor since the save are just skipped)
+	for path in data.get("taken", []):
+		var shard := root.get_node_or_null(NodePath(path)) as StarShard
+		if shard:
+			shard.take()
+	for path in data.get("beaten", []):
+		var enemy := root.get_node_or_null(NodePath(path)) as Blot
+		if enemy:
+			enemy.vanish()
+			rewarded[enemy] = true
+	for path in data.get("cleared", []):
+		var wall := root.get_node_or_null(NodePath(path)) as Obstacle
+		if wall:
+			wall.gone = true
+			wall.visible = false
+	hud.set_health(health)
+	hud.set_stars(talents.stars)
+	_apply_talents()
+
+# keys still held from the menu must not make her jump or strike
+func _on_resume() -> void:
+	for id in ["esc", "jump", "attack", "enter", "skill", "roll", "menu"]:
+		keys_down[id] = true
 
 func _apply_talents() -> void:
 	hero.can_roll = talents.has("roll")
@@ -287,8 +370,10 @@ func _physics_process(delta: float) -> void:
 	var right := Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
 	var left := Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
 	var attack := Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if _pressed_now("menu", Input.is_physical_key_pressed(KEY_I)) or menu.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
+	var escape := _pressed_now("esc", Input.is_physical_key_pressed(KEY_ESCAPE) or Input.is_physical_key_pressed(KEY_P))
+	if _pressed_now("menu", Input.is_physical_key_pressed(KEY_I)) or menu.visible and escape:
 		toggle_menu()
+		escape = false
 	if menu.visible:
 		# remember what is held, so closing the menu does not make her jump or strike
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE))
@@ -299,8 +384,12 @@ func _physics_process(delta: float) -> void:
 			skills.nudge("roll")
 		if not hero.can_skill and Input.is_physical_key_pressed(KEY_E):
 			skills.nudge("light")
-	elif Input.is_physical_key_pressed(KEY_ESCAPE):
+	elif escape:
 		skip_talk()
+		escape = false
+	if escape:
+		pause.open()
+		return
 	var enter := _pressed_now("enter", Input.is_physical_key_pressed(KEY_ENTER))
 	var up := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
 	var down := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
@@ -365,10 +454,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	# the cloud whale drifts and bobs around the place it was put
 	if whale:
-		whale.position.x += delta * 5.0
-		whale.position.y = whale_home.y + sin(time * 0.6) * 8.0
-		if whale.position.x > 1200.0:
-			whale.position.x = -240.0
+		whale.position = whale_home + Vector2(sin(time * 0.05) * 220.0, sin(time * 0.6) * 8.0)
 	_watch_pits()
 	_follow(delta)
 	for enemy in blots:

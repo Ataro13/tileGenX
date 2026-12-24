@@ -49,21 +49,21 @@ jobs:
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_ledge.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_ledge.%02d::%s\n", NR, $0 }'
-      - name: Screenshot owl
+      - name: Screenshot slots
         if: always()
         run: |
-          g=$(ls ~/.local/share/godot/app_userdata/*/shot_owl.jpg 2>/dev/null) || exit 0
-          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_owl.%02d::%s\n", NR, $0 }'
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_slots.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_slots.%02d::%s\n", NR, $0 }'
       - name: Screenshot level
         if: always()
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_level.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_level.%02d::%s\n", NR, $0 }'
-      - name: Screenshot water
+      - name: Screenshot pause
         if: always()
         run: |
-          g=$(ls ~/.local/share/godot/app_userdata/*/shot_water.jpg 2>/dev/null) || exit 0
-          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_water.%02d::%s\n", NR, $0 }'
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_pause.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_pause.%02d::%s\n", NR, $0 }'
       # Opens level1.tscn in the real editor with the ground layer selected and takes a picture.
       - name: Picture of the editor
         if: always()
