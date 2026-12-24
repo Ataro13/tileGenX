@@ -12,12 +12,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+sys.dont_write_bytecode = True
+import light_fx
+import run_cycle
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "characters" / "lumi"
 # name, source picture. "keep_*" are finished frames that are copied unchanged.
 POSES = [("idle", "keep_idle"), ("breathe", None),
-         ("run1", "run1"), ("run2", "run2"), ("run3", "run3"),       # near leg leads
-         ("run4", "run4"), ("run5", "run5"), ("run6", "run6"),       # far leg leads
+         *[(f"run{i}", None) for i in range(1, 9)],                  # posed by run_cycle.py
          ("jump", "keep_jump"), ("fall", "keep_fall"), ("windup", "keep_windup"),
          ("swipe", "attack2"), ("swipe2", None), ("skill", "keep_skill"),
          ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None)]
@@ -26,7 +29,9 @@ COLS = 6
 CELL = (272, 128)           # one frame on the sheet
 FOOT = (112, 124)            # where the body stands inside a frame
 SCALE = {"roll1": 1.6}     # the curled-up ball was drawn too big
-LIFT = {"run3": 5, "run6": 5}    # airborne frames hang above the ground
+LIFT = {}
+RUN_BODY_HEIGHT = 80       # ears to skirt hem of the limbless body used for running
+SKIRT = -22                # the hem hangs this far above the ground
 ART_PIXEL = 7.7             # source pixels per sprite pixel, in a 1568 px wide drawing
 HEIGHT = 101                # ears to toes of the standing pose, in sprite pixels
 
@@ -68,32 +73,6 @@ def body_x(a):
     return int(np.median(np.nonzero(teal)[1]))
 
 
-def shade_far_leg(frame, front):
-    """Darkens the leg that is away from the viewer, so the two legs visibly take turns."""
-    a = np.array(frame)
-    mid = FOOT[0]
-    r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
-    fill = (a[..., 3] > 0) & (r > 55) & (r > b + 15) & (g < r)          # fur and paws, not outline or cloth
-    seen = np.zeros(fill.shape, bool)
-    for start in zip(*np.nonzero(fill)):
-        if seen[start]:
-            continue
-        seen[start] = True
-        part, todo = [], [start]
-        while todo:
-            y, x = todo.pop()
-            part.append((y, x))
-            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                if 0 <= ny < CELL[1] and 0 <= nx < CELL[0] and fill[ny, nx] and not seen[ny, nx]:
-                    seen[ny, nx] = True
-                    todo.append((ny, nx))
-        ys, xs = np.array(part).T
-        is_leg = ys.min() > FOOT[1] - 34 and xs.min() > mid - 44
-        if is_leg and (np.median(xs) > mid + 1) == front:
-            a[ys, xs, :3] = (a[ys, xs, :3] * np.array([0.62, 0.55, 0.62])).astype(np.uint8)
-    frame.paste(Image.fromarray(a))
-
-
 def wave(swipe):
     """The white shock wave in front of the bent tail: a bright one, then a wider thin one."""
     a = np.array(swipe)
@@ -129,9 +108,23 @@ def roll(ball):
     return out
 
 
+def run_body(palette):
+    """Head, torso and tail without arms or legs, placed where the run cycle expects them."""
+    rgb, mask = load("run_body")
+    ys, xs = np.nonzero(mask)
+    # exactly the colours of the standing frame, so nothing shifts when she starts to run
+    idle = np.array(Image.open(ROOT / "source" / "lumi" / "keep_idle.png").convert("RGBA"))
+    own = Image.fromarray(idle[idle[..., 3] > 0, :3][None]).quantize(32, method=Image.Quantize.MEDIANCUT)
+    a = shrink(rgb, mask, own, (ys.max() - ys.min() + 1) / RUN_BODY_HEIGHT)
+    ys, xs = np.nonzero(a[..., 3])
+    frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    frame.paste(Image.fromarray(a), (FOOT[0] - body_x(a), FOOT[1] + SKIRT - (ys.max() + 1)))
+    return frame
+
+
 def build_sheet():
     loaded = {name: load(src) for name, src in POSES if src and not src.startswith("keep_")}
-    sample = np.concatenate([rgb[mask][::7] for rgb, mask in loaded.values()])
+    sample = np.concatenate([rgb[mask][::7] for rgb, mask in [*loaded.values(), load("idle"), load("run_body")]])
     palette = Image.fromarray(sample[None].astype(np.uint8)).quantize(32, method=Image.Quantize.MEDIANCUT)
     # one scale for every drawing of the same width, measured on the standing pose
     rgb, mask = load("idle")
@@ -153,8 +146,6 @@ def build_sheet():
         assert box[0] >= 0 and box[1] < CELL[0] and box[2] >= 0, f"{name} does not fit: {box}"
         frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
         frame.paste(Image.fromarray(a), (x, y))
-        if name.startswith("run"):
-            shade_far_leg(frame, front=int(name[3]) > 3)
         frames[name] = frame
         print(name, "height", ys.max() - ys.min() + 1)
     # breathing: everything above the belt sinks by one pixel
@@ -165,6 +156,7 @@ def build_sheet():
     top = idle.crop((0, 0, CELL[0], belt))
     breathe.alpha_composite(top, (0, 1))
     frames["breathe"] = breathe
+    frames.update({f"run{i + 1}": f for i, f in enumerate(run_cycle.frames(run_body(palette), CELL, FOOT))})
     frames["swipe"], frames["swipe2"] = wave(frames["swipe"])
     frames.update(roll(frames["roll1"]))
     sheet = Image.new("RGBA", (CELL[0] * COLS, CELL[1] * ((len(POSES) + COLS - 1) // COLS)), (0, 0, 0, 0))
@@ -172,38 +164,30 @@ def build_sheet():
         sheet.paste(frames[name], (i % COLS * CELL[0], i // COLS * CELL[1]))
     OUT.mkdir(parents=True, exist_ok=True)
     sheet.save(OUT / "lumi_sheet.png")
-    glow()
-
-
-def glow():
-    """Stepped circle of warm light for the skill."""
-    y, x = np.mgrid[-64:64, -64:64] + 0.5
-    d = np.hypot(x, y)
-    a = np.zeros((128, 128, 4), np.uint8)
-    for radius, colour in [(62, (255, 214, 110, 34)), (46, (255, 224, 130, 60)),
-                           (30, (255, 236, 160, 96)), (13, (255, 250, 214, 210))]:
-        a[d < radius] = colour
-    Image.fromarray(a).save(OUT / "glow.png")
+    light_fx.sheet().save(OUT / "light_fx.png")
 
 
 # name: (list of (pose, seconds), loop)
 ANIMS = {
     "idle": ([("idle", 0.7), ("breathe", 0.7)], True),
-    "run": ([(f"run{i}", 0.085) for i in range(1, 7)], True),
+    "run": ([(f"run{i}", 0.07) for i in range(1, 9)], True),
     "jump": ([("jump", 0.3)], False),
     "fall": ([("fall", 0.3)], False),
     "attack": ([("windup", 0.09), ("swipe", 0.11), ("swipe2", 0.08), ("windup", 0.08)], False),
     "roll": ([("windup", 0.05)] + [(f"roll{i}", 0.075) for i in (1, 2, 3, 4)] + [("windup", 0.05)], False),
-    "skill": ([("skill", 0.8)], False),
+    "skill": ([("skill", 0.9)], False),
 }
 
 
 def glow_tracks(anim):
     lit = anim == "skill"
     keys = [("visible", "0", ["true" if lit else "false"], 1)]
-    keys.append(("scale", "0, 0.15, 0.4, 0.65, 0.8",
-                 [f"Vector2({v}, {v})" for v in (0.2, 0.9, 1.15, 1.0, 1.3)], 0) if lit
-                else ("scale", "0", ["Vector2(1, 1)"], 0))
+    if lit:
+        step = 0.9 / light_fx.COUNT
+        keys.append(("frame", ", ".join("%.3f" % (i * step) for i in range(light_fx.COUNT)),
+                     [str(i) for i in range(light_fx.COUNT)], 1))
+    else:
+        keys.append(("frame", "0", ["0"], 1))
     out = []
     for i, (prop, times, values, update) in enumerate(keys, 1):
         out += [f'tracks/{i}/type = "value"', f'tracks/{i}/path = NodePath("Glow:{prop}")',
@@ -233,13 +217,13 @@ def write_scene():
     subs.append('[sub_resource type="AnimationLibrary" id="lib"]\n_data = {\n' + table + "\n}")
     text = [f"[gd_scene load_steps={len(subs) + 3} format=3]", "",
             '[ext_resource type="Texture2D" path="res://characters/lumi/lumi_sheet.png" id="1"]',
-            '[ext_resource type="Texture2D" path="res://characters/lumi/glow.png" id="2"]', ""]
+            '[ext_resource type="Texture2D" path="res://characters/lumi/light_fx.png" id="2"]', ""]
     text += ["\n\n".join(subs), "", '[node name="Lumi" type="Node2D"]', "",
-             '[node name="Glow" type="Sprite2D" parent="."]', "visible = false",
-             f"position = Vector2({GLOW[0]}, {GLOW[1]})", 'texture = ExtResource("2")', "",
              '[node name="Sprite" type="Sprite2D" parent="."]', 'texture = ExtResource("1")', "centered = false",
              f"offset = Vector2({-FOOT[0]}, {-FOOT[1]})", f"hframes = {COLS}",
              f"vframes = {(len(POSES) + COLS - 1) // COLS}", "",
+             '[node name="Glow" type="Sprite2D" parent="."]', "visible = false",
+             f"position = Vector2({GLOW[0]}, {GLOW[1]})", 'texture = ExtResource("2")', f"hframes = {light_fx.COUNT}", "",
              '[node name="AnimationPlayer" type="AnimationPlayer" parent="."]',
              'libraries = {\n&"": SubResource("lib")\n}', 'autoplay = "idle"', ""]
     (OUT / "lumi.tscn").write_text("\n".join(text), encoding="utf-8")
@@ -258,12 +242,18 @@ def preview():
                 d.rectangle((0, 134, 240, 150), fill=(62, 104, 78, 255))
                 d.rectangle((0, 134, 240, 137), fill=(126, 184, 106, 255))
                 lift = 24 if anim in ("jump", "fall") else 0
-                if anim == "skill":
-                    light = Image.open(OUT / "glow.png").convert("RGBA")
-                    stage.alpha_composite(light, (120 + GLOW[0] - 64, 134 + GLOW[1] - 64))
                 stage.alpha_composite(cells[pose], (120 - FOOT[0], 134 - FOOT[1] - lift))
                 frames.append(stage.convert("RGB").resize((960, 600), Image.Resampling.NEAREST))
                 times.append(int(seconds * 1000))
+                if anim == "skill":                     # play the light over the pose
+                    frames.pop(), times.pop()
+                    fx = light_fx.sheet()
+                    for i in range(light_fx.COUNT):
+                        lit = stage.copy()
+                        cut = fx.crop((i * 128, 0, i * 128 + 128, 128))
+                        lit.alpha_composite(cut, (120 + GLOW[0] - 64, 134 + GLOW[1] - 64))
+                        frames.append(lit.convert("RGB").resize((960, 600), Image.Resampling.NEAREST))
+                        times.append(90)
     (ROOT / "preview").mkdir(exist_ok=True)
     frames[0].save(ROOT / "preview" / "lumi.gif", save_all=True, append_images=frames[1:], duration=times, loop=0)
 
