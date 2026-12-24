@@ -9,16 +9,20 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const img = {}, pivot = {}, white = {};
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(src)); i.src = src; });
 const silhouette = (i, color) => canvas(i.width, i.height, g => { g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = color; g.fillRect(0, 0, i.width, i.height); });
-const HERO_NAMES = ['idle', 'run1', 'run2', 'jump', 'windup', 'strike', 'follow', 'parry', 'dodge', 'kneel'];
+const HERO_NAMES = ['idle', 'run1', 'run2', 'jump', 'windup', 'strike', 'follow', 'parry', 'dodge', 'kneel', 'run_down', 'run_air', 'upslash'];
+const RUN = [['run_air', 5], ['run1', 2], ['run_down', 0], ['run1', 1]]; // picture, height above the floor
+const FOE_ART = ['leshy_idle', 'leshy_wind', 'leshy_claw', 'upyr_idle'];
 let ready = false;
 (async () => {
   Object.assign(pivot, await (await fetch('assets/hero.json')).json().catch(() => ({})));
-  const names = [...HERO_NAMES.map(n => 'hero_' + n), 'leshy', 'idol', 'bell', 'bell2', 'cross', 'cross2', 'ground', 'sky', 'far', 'mid'];
+  Object.assign(pivot, await (await fetch('assets/foes.json')).json());
+  const names = [...HERO_NAMES.map(n => 'hero_' + n), ...FOE_ART, 'idol', 'bell', 'bell2', 'cross', 'cross2', 'ground', 'sky', 'mid'];
   await Promise.all(names.map(async n => { img[n] = await load(`assets/${n}.png`); }));
   for (const n of HERO_NAMES) white[n] = silhouette(img['hero_' + n], '#fff');
-  img.leshyWhite = silhouette(img.leshy, '#fff');
-  img.sapling = canvas(Math.round(img.leshy.width * 0.34), Math.round(img.leshy.height * 0.34), g => g.drawImage(img.leshy, 0, 0, g.canvas.width, g.canvas.height));
-  img.saplingWhite = silhouette(img.sapling, '#fff');
+  for (const n of FOE_ART) white[n] = silhouette(img[n], '#fff');
+  const k = 0.34, src = img.leshy_idle;
+  img.sapling = canvas(Math.round(src.width * k), Math.round(src.height * k), g => g.drawImage(src, 0, 0, g.canvas.width, g.canvas.height));
+  white.sapling = silhouette(img.sapling, '#fff'); pivot.sapling = pivot.leshy_idle.map(v => Math.round(v * k));
   ready = true;
 })();
 
@@ -40,8 +44,8 @@ const save = x => { checkpoint = x; try { localStorage.setItem('firebird-dark', 
 function reset() {
   P = { x: checkpoint, y: FLOOR, vx: 0, vy: 0, dir: 1, ground: true, air: 1, coyote: 0, hp: 100, fervour: 0, flasks: 3, state: 'move', t: 0, anim: 'idle', clock: 0,
     combo: 0, queued: false, struck: new Set(), inv: 1, safe: checkpoint, trail: [], stepT: 0 };
-  foes = [[400, 90], [780, 80], [1130, 90], [1440, 90], [1680, 60]].filter(([x]) => x > checkpoint + 150)
-    .map(([x, range]) => ({ x, y: FLOOR, home: x, range, hp: 60, max: 60, dir: -1, state: 'walk', t: 0, flash: 0, poise: 0, kind: 'sapling' }));
+  foes = [[400, 90, 'sapling'], [780, 80, 'upyr'], [1130, 90, 'upyr'], [1440, 90, 'sapling'], [1690, 60, 'upyr']].filter(([x]) => x > checkpoint + 150)
+    .map(([x, range, kind]) => { const hp = kind === 'upyr' ? 90 : 60; return { x, y: FLOOR, home: x, range, hp, max: hp, dir: -1, state: 'walk', t: 0, flash: 0, poise: 0, kind }; });
   boss = { x: ARENA + 620, y: FLOOR, hp: 900, max: 900, dir: -1, state: 'sleep', t: 0, flash: 0, poise: 0, phase: 1, last: '', kind: 'boss' };
   bits = []; waves = []; roots = []; stains = [];
   cam = Math.max(0, P.x - W / 3);
@@ -104,13 +108,13 @@ function pollPad() {
 /* ---------- hero ---------- */
 const SWINGS = [ // windup, active end, total, damage, lunge
   { wind: 0.13, hit: 0.24, end: 0.40, dmg: 22, lunge: 90, art: 'strike' },
-  { wind: 0.10, hit: 0.21, end: 0.38, dmg: 24, lunge: 90, art: 'follow' },
+  { wind: 0.10, hit: 0.21, end: 0.38, dmg: 24, lunge: 90, art: 'upslash' },
   { wind: 0.24, hit: 0.36, end: 0.62, dmg: 42, lunge: 170, art: 'strike' }];
 const to = (state, anim) => { P.state = state; P.t = 0; if (anim) P.anim = anim; };
 function swing(n) { to('attack', 'windup'); P.combo = n; P.queued = false; P.struck = new Set(); Sound.swing(); }
 const targets = () => (boss.state !== 'sleep' && boss.hp > 0 ? [...foes, boss] : foes);
 const reach = e => e.kind === 'boss' ? 62 : 16;
-const tall = e => e.kind === 'boss' ? 170 : 70;
+const tall = e => e.kind === 'boss' ? 170 : e.kind === 'upyr' ? 96 : 70;
 
 function hurt(dmg, fromX, { parry = false, attacker = null, fell = false } = {}) {
   if (P.state === 'dead' || P.state === 'execute') return 'miss';
@@ -137,10 +141,10 @@ function stagger(e) {
 function strike(e, dmg, dir) {
   e.hp -= dmg; e.flash = 0.09;
   Sound.hit(); S.stop = Math.max(S.stop, dmg > 30 ? 0.11 : 0.06); S.shake = Math.max(S.shake, dmg > 30 ? 0.2 : 0.09);
-  const y = e.y - (e.kind === 'boss' ? 90 : 40), x = e.x - dir * (e.kind === 'boss' ? 30 : 6);
+  const y = e.y - (e.kind === 'boss' ? 90 : e.kind === 'upyr' ? 62 : 40), x = e.x - dir * (e.kind === 'boss' ? 30 : 6);
   spray(x, y, BLOOD, 10 + dmg / 3, dir, 200, true); spray(x, y, WOOD, 8, dir, 150);
   P.fervour = Math.min(100, P.fervour + 8);
-  if (e.kind === 'sapling' && e.state !== 'stagger') { e.x += dir * 7; if (dmg > 30) stagger(e); else if (e.state === 'walk' || e.state === 'wind') { e.state = 'recoil'; e.t = 0.25; } }
+  if (e.kind !== 'boss' && e.state !== 'stagger') { e.x += dir * 7; if (dmg > 30) stagger(e); else if (e.state === 'walk' || e.state === 'wind') { e.state = 'recoil'; e.t = 0.25; } }
   if (e.hp <= 0) kill(e);
 }
 function kill(e) {
@@ -181,7 +185,7 @@ function updatePlayer(dt) {
   } else if (P.state === 'attack') {
     const s = SWINGS[P.combo];
     P.vx = P.t > s.wind && P.t < s.hit ? P.dir * s.lunge : P.vx * Math.pow(0.001, dt);
-    P.anim = P.t < s.wind ? (P.combo === 1 ? 'parry' : 'windup') : s.art;
+    P.anim = P.t < s.wind ? (P.combo === 1 ? 'follow' : 'windup') : P.combo !== 1 && P.t > s.hit + 0.04 ? 'follow' : s.art;
     if (P.t > s.wind && P.t < s.hit) for (const e of targets()) {
       const dx = (e.x - P.x) * P.dir;
       if (!P.struck.has(e) && dx > -reach(e) && dx < 82 + reach(e) && P.y > e.y - tall(e) && P.y - 90 < e.y) { P.struck.add(e); strike(e, s.dmg, P.dir); }
@@ -239,8 +243,8 @@ function updatePlayer(dt) {
   if (P.state === 'move') {
     if (!P.ground) P.anim = 'jump';
     else if (Math.abs(P.vx) > 30) {
-      P.clock += dt * Math.abs(P.vx) / 150; P.anim = Math.floor(P.clock * 7) % 2 ? 'run2' : 'run1';
-      P.stepT -= dt; if (P.stepT <= 0) { Sound.step(); P.stepT = 0.28; }
+      P.clock += dt * Math.abs(P.vx) / 150; P.anim = RUN[Math.floor(P.clock * 10) % 4][0];
+      P.stepT -= dt; if (P.stepT <= 0) { Sound.step(); P.stepT = 0.2; }
     } else P.anim = 'idle';
   }
   if (P.state === 'dodge' || (P.state === 'attack' && P.combo === 2 && P.t > 0.2)) P.trail.push({ x: P.x, y: P.y, anim: P.anim, dir: P.dir, t: 0.22 });
@@ -250,17 +254,18 @@ function updatePlayer(dt) {
 
 /* ---------- enemies ---------- */
 function updateSapling(e, dt) {
+  const upyr = e.kind === 'upyr';
   e.t -= dt; e.flash = Math.max(0, e.flash - dt);
   const dx = P.x - e.x, dist = Math.abs(dx), sees = dist < 190 && Math.abs(P.y - e.y) < 70 && P.state !== 'dead';
   const move = v => { const nx = e.x + v * dt; if (!inPit(nx + Math.sign(v) * 22)) e.x = nx; };
   if (e.state === 'walk') {
-    if (sees) { e.dir = Math.sign(dx) || 1; if (dist > 52) move(e.dir * 48); else if (e.t <= 0) { e.state = 'wind'; e.t = 0.55; } }
+    if (sees) { e.dir = Math.sign(dx) || 1; if (dist > (upyr ? 66 : 52)) move(e.dir * (upyr ? 34 : 48)); else if (e.t <= 0) { e.state = 'wind'; e.t = upyr ? 0.75 : 0.55; } }
     else { if (Math.abs(e.x - e.home) > e.range) e.dir = Math.sign(e.home - e.x); move(e.dir * 22); }
   } else if (e.state === 'wind' && e.t <= 0) { e.state = 'bite'; e.t = 0.28; e.hitDone = false; Sound.swing(); }
   else if (e.state === 'bite') {
-    move(e.dir * 190);
-    if (!e.hitDone && Math.abs(P.x - e.x) < 40 && Math.abs(P.y - e.y) < 50) {
-      const r = hurt(16, e.x, { parry: true, attacker: e });
+    move(e.dir * (upyr ? 130 : 190));
+    if (!e.hitDone && Math.abs(P.x - e.x) < (upyr ? 58 : 40) && Math.abs(P.y - e.y) < 60) {
+      const r = hurt(upyr ? 22 : 16, e.x, { parry: true, attacker: e });
       if (r !== 'miss') e.hitDone = true;
       if (r === 'parried' && e.state === 'bite') { e.state = 'recoil'; e.t = 0.9; }
     }
@@ -282,7 +287,7 @@ function bossNext() {
 }
 function updateBoss(dt) {
   const b = boss;
-  b.t -= dt; b.flash = Math.max(0, b.flash - dt);
+  b.t -= dt; b.flash = Math.max(0, b.flash - dt); b.hold = Math.max(0, (b.hold || 0) - dt);
   if (b.state === 'sleep') {
     if (P.x > ARENA + 130) { S.arena = true; b.state = 'intro'; b.t = 2.4; Sound.roar(); Sound.toll(); announce('Леший', 2.4); S.shake = 0.6; }
     return;
@@ -312,8 +317,8 @@ function updateBoss(dt) {
     if (b.t <= 0) bossNext();
   } else if (b.state === 'clawWind' && b.t <= 0) { b.state = 'claw'; b.t = 0.3; Sound.swing(); }
   else if (b.state === 'claw') {
-    b.x += b.dir * 260 * speed * dt; clamp(); touch(115, 26, true);
-    if (b.t <= 0 && b.state === 'claw') { b.state = 'rest'; b.t = b.phase === 2 ? 0.55 : 0.95; }
+    b.x += b.dir * 210 * speed * dt; clamp(); touch(170, 26, true);
+    if (b.t <= 0 && b.state === 'claw') { b.state = 'rest'; b.t = b.phase === 2 ? 0.55 : 0.95; b.hold = 0.45; }
   } else if (b.state === 'rootWind' && b.t <= 0) {
     Sound.root(); S.shake = 0.35;
     const lines = b.phase === 2 ? [b.dir, -b.dir] : [b.dir];
@@ -384,9 +389,9 @@ function place(name, x, bottom, flip = false) {
   ctx.save(); ctx.translate(sx + (flip ? i.width : 0), Math.round(bottom - i.height)); ctx.scale(flip ? -1 : 1, 1); ctx.drawImage(i, 0, 0); ctx.restore();
 }
 function scenery() {
-  parallax('sky', 0.03); parallax('far', 0.1, 0);
-  fog(235, 5, 0.09, '190,196,208');
-  parallax('mid', 0.28, 6);
+  ctx.drawImage(img.sky, -Math.round(cam * 0.08), 0);
+  fog(250, 5, 0.09, '190,196,208');
+  parallax('mid', 0.3, FLOOR + 10 - img.mid.height);
   fog(268, -9, 0.11, '170,176,192');
   for (const [x, n, f] of [[140, 'cross'], [210, 'cross2'], [640, 'cross2', 1], [980, 'cross'], [1030, 'cross2'], [1190, 'cross', 1], [1610, 'cross2'], [1745, 'cross']]) place(n, x, FLOOR + 6, f);
   place('idol', 330, FLOOR + 4); place('idol', IDOL, FLOOR + 4); place('idol', ARENA - 20, FLOOR + 4, true);
@@ -414,8 +419,11 @@ function ground() {
   for (const s of stains) R(s.x - cam, s.y, s.s + 1, 2, '#4d0b10');
   for (const [lx, y, w] of LEDGES) {
     const x = Math.round(lx - cam);
-    R(x - 1, y - 1, w + 2, 16, '#0d0a10'); R(x, y, w, 4, '#7b7682'); R(x, y, w, 1, '#aaa4a8'); R(x, y + 4, w, 9, '#413d49');
-    for (let i = 12; i < w; i += 22) { R(x + i, y + 4, 1, 9, '#1d1a22'); R(x + i - 7, y + 14, 3, 4 + i % 9, '#2b2730'); }
+    // the same log paving as the floor, hung on chains
+    for (const cx of [x + 8, x + w - 10]) for (let k = y - 6; k > 0; k -= 7) { R(cx, k, 2, 5, '#17121a'); R(cx, k, 1, 4, '#4a434c'); }
+    R(x - 2, y - 2, w + 4, 17, '#0d0a10');
+    ctx.drawImage(img.ground, 40, 7, w, 14, x, y - 1, w, 14);
+    for (let i = 9; i < w; i += 19) R(x + i, y + 15, 2, 3 + i % 7, '#17121a');
   }
 }
 /** draws a hero frame with its hips on x and feet on y; idle breathes by lifting the upper body */
@@ -439,7 +447,7 @@ function drawHero() {
   for (const g of P.trail) hero(g.anim, g.x, g.y, g.dir, g.t * 1.4, true);
   if (P.ground) R(P.x - cam - 22, P.y - 1, 44, 3, '#0007');
   let y = P.y;
-  if (P.state === 'move' && P.ground && (P.anim === 'run1' || P.anim === 'run2')) y -= [0, 2, 3, 1][Math.floor(P.clock * 14) % 4];
+  if (P.state === 'move' && P.ground) y -= RUN.find(r => r[0] === P.anim)?.[1] || 0;
   hero(P.anim, P.x, y, P.dir, P.inv > 0 && P.state === 'move' && Math.floor(P.inv * 16) % 2 ? 0.4 : 1);
   if (P.state === 'hurt' && P.t < 0.09) hero(P.anim, P.x, y, P.dir, 0.9, true);
   const cx = P.x - cam, cy = P.y - 56;
@@ -449,38 +457,48 @@ function drawHero() {
   }
   if (P.state === 'parry' && P.t < 0.24) R(cx + P.dir * 30 - 1, P.y - 92 - 4, 2, 10, '#fff'), R(cx + P.dir * 30 - 5, P.y - 92, 10, 2, '#fff');
 }
+function foePicture(e) {
+  if (e.kind === 'sapling') return 'sapling';
+  if (e.kind === 'upyr') return 'upyr_idle';
+  if (['intro', 'clawWind', 'rootWind', 'leapWind', 'leap'].includes(e.state)) return 'leshy_wind';
+  if (e.state === 'claw' || e.state === 'stagger' || e.hold > 0) return 'leshy_claw';
+  return 'leshy_idle';
+}
 function drawFoe(e) {
-  const isBoss = e.kind === 'boss';
+  const isBoss = e.kind === 'boss', upyr = e.kind === 'upyr';
   if (isBoss && e.state === 'gone') return;
-  const sprite = img[isBoss ? 'leshy' : 'sapling'], flash = img[isBoss ? 'leshyWhite' : 'saplingWhite'];
-  const x = e.x - cam, w = sprite.width, h = sprite.height;
-  if (x < -w || x > W + w) return;
-  // puppet motion: lean, crouch, stretch
+  const name = foePicture(e), sprite = img[name], [ax, ay] = pivot[name];
+  const x = e.x - cam, h = sprite.height;
+  if (x < -240 || x > W + 240) return;
+  // a little puppet motion on top of the drawn poses
   let rot = 0, sx = 1, sy = 1 + Math.sin(S.time * (isBoss ? 2 : 4) + e.x * 0.01) * 0.012, dy = 0, dx = 0;
   const k = e.state;
-  if (k === 'walk') { rot = Math.sin(S.time * (isBoss ? 4 : 9)) * 0.03; dy = -Math.abs(Math.sin(S.time * (isBoss ? 4 : 9))) * (isBoss ? 4 : 2); }
-  if (k === 'wind' || k === 'clawWind') { rot = -0.17; dx = -8; sy *= 1.05; }
-  if (k === 'bite' || k === 'claw') { rot = 0.24; dx = 14; sx = 1.1; sy *= 0.92; }
-  if (k === 'rootWind') { sy *= 1.12; sx = 0.94; dx = Math.sin(S.time * 60) * 2; }
-  if (k === 'leapWind') { sy *= 0.82; sx = 1.1; }
-  if (k === 'leap') { sy *= 1.08; rot = 0.1; }
-  if (k === 'stagger') { sy *= 0.78; sx = 1.08; rot = 0.14 + Math.sin(S.time * 5) * 0.02; }
+  if (k === 'walk') { rot = Math.sin(S.time * (isBoss ? 4 : 8)) * 0.03; dy = -Math.abs(Math.sin(S.time * (isBoss ? 4 : 8))) * (isBoss ? 4 : 2); }
+  if (k === 'wind') { rot = -0.16; dx = -6; sy *= 1.04; }
+  if (k === 'bite') { rot = 0.26; dx = 10; sx = 1.08; sy *= 0.93; }
+  if (k === 'clawWind' || k === 'intro') dx = Math.sin(S.time * 47) * 2;
+  if (k === 'rootWind') { sy *= 1.06; dx = Math.sin(S.time * 60) * 2; }
+  if (k === 'leapWind') { sy *= 0.86; sx = 1.08; }
+  if (k === 'stagger') { sy *= 0.9; rot = 0.06 + Math.sin(S.time * 5) * 0.02; }
   if (k === 'recoil') rot = -0.2;
-  if (k === 'intro') { sy *= 1 + Math.sin(S.time * 30) * 0.015; dx = Math.sin(S.time * 47) * 2; }
-  if (e.y >= FLOOR) R(x - w * 0.3, FLOOR - 2, Math.round(w * 0.6), 4, '#0008');
+  const wide = isBoss ? 130 : upyr ? 34 : 40;
+  if (e.y >= FLOOR) R(x - wide / 2, FLOOR - 2, wide, 4, '#0008');
   ctx.save();
-  ctx.translate(Math.round(x + dx * e.dir), Math.round(e.y + dy + (isBoss ? 6 : 3))); ctx.scale(e.dir < 0 ? 1 : -1, 1); ctx.rotate(-rot); ctx.scale(sx, sy);
-  if (k === 'sleep') ctx.globalAlpha = 0.55;
+  // the leshy is painted facing left, the upyr facing right
+  ctx.translate(Math.round(x + dx * e.dir), Math.round(e.y + dy + (isBoss ? 5 : 2))); ctx.scale(upyr ? e.dir : -e.dir, 1); ctx.rotate(upyr ? rot : -rot); ctx.scale(sx, sy);
+  if (k === 'sleep') ctx.globalAlpha = 0.6;
   if (k === 'dying') ctx.globalAlpha = Math.max(0, e.t / 3.4);
-  ctx.drawImage(sprite, -w * (isBoss ? 0.55 : 0.55), -h);
-  if (e.flash > 0) { ctx.globalAlpha = 0.75; ctx.drawImage(flash, -w * 0.55, -h); }
+  ctx.drawImage(sprite, -ax, -ay);
+  if (e.flash > 0) { ctx.globalAlpha = 0.7; ctx.drawImage(white[name], -ax, -ay); }
   ctx.restore();
+  if (upyr && k === 'bite') crescent(x, e.y - 50, e.dir, 52, -1.7, 1.1, 0.7);
   if (k === 'wind' || k === 'clawWind') { // a glint: this blow can be parried
-    const gx = x + e.dir * w * 0.3, gy = e.y - h * 0.62, r = 4 + Math.sin(S.time * 30) * 2;
+    const gx = x + e.dir * (isBoss ? 72 : upyr ? 16 : 24), gy = e.y - (isBoss ? 128 : upyr ? 84 : 52), r = 4 + Math.sin(S.time * 30) * 2;
     R(gx - 1, gy - r, 2, r * 2, '#fff'); R(gx - r, gy - 1, r * 2, 2, '#fff');
   }
-  if (k === 'stagger') for (let i = 0; i < 4; i++) R(x + Math.cos(S.time * 5 + i * 1.57) * 24, e.y - h - 2 + Math.sin(S.time * 5 + i * 1.57) * 5, 3, 3, '#ffe39a');
-  if (!isBoss && e.hp < e.max && e.hp > 0) { R(x - 17, e.y - h - 10, 34, 4, '#000'); R(x - 16, e.y - h - 9, Math.round(32 * e.hp / e.max), 2, '#a4201f'); }
+  const top = isBoss ? e.y - 190 : upyr ? e.y - 108 : e.y - h - 6;
+  if (k === 'stagger') for (let i = 0; i < 4; i++) R(x + Math.cos(S.time * 5 + i * 1.57) * 22, top + Math.sin(S.time * 5 + i * 1.57) * 5, 3, 3, '#ffe39a');
+  else if (!isBoss && e.hp < e.max && e.hp > 0) { R(x - 17, top, 34, 4, '#000'); R(x - 16, top + 1, Math.round(32 * e.hp / e.max), 2, '#a4201f'); }
 }
 function effects() {
   for (const r of roots) {
