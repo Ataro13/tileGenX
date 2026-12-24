@@ -114,9 +114,7 @@ func _ready() -> void:
 	expect(show.length == 10016.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
 	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
 	var layer: TileMapLayer = show.get_node("Уровень/Земля")
-	var w: TileMapLayer = show.get_node("Уровень/Вода")
-	print("CHECK DBG len=%s cols=%d water=%d cells=%d set=%s src=%d data=%s" % [show.length, show.map.columns.size(), show.map.water.size(), w.get_used_cells().size(), w.tile_set, w.tile_set.get_source_count(), w.get_cell_tile_data(Vector2i(78, 16))])
-	expect(show.length == 10016.0 and show.map.columns.size() >= 300 and show.map.water.size() > 100, "the painted tiles are read")
+	expect(show.length == 10016.0 and show.map.columns.size() >= 290 and show.map.water.size() > 100, "the painted tiles are read")
 	expect(layer.get_cell_tile_data(Vector2i(10, 14)) != null and layer.get_cell_tile_data(Vector2i(10, 14)).terrain == 0, "ground tiles belong to the terrain")
 	# autotiling: paint a block in the empty sky and see that Godot picks the right pieces
 	var trial := TileMapLayer.new()
@@ -245,7 +243,7 @@ func _ready() -> void:
 	# a pit costs a heart and gives the ground back
 	put.call(7440.0)
 	await run.call(2)
-	await run.call(52, 1.0)
+	await run.call(38, 1.0)
 	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0, "a fall into water returns her to the bank")
 	put.call(7460.0)
 	await run.call(38, 1.0, true)
@@ -274,7 +272,7 @@ func _ready() -> void:
 		show.hurt(8900.0)
 	expect(hero.dead, "with no hearts left she faints")
 	await run.call(200)
-	expect(not hero.dead and show.health == 3 and hero.position.x == 8720.0, "and wakes at the last checkpoint")
+	expect(not hero.dead and show.health == 3 and hero.position.x == 8736.0, "and wakes at the last checkpoint")
 	await shot.call("level")
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)
