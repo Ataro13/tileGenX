@@ -136,7 +136,7 @@ func _burst_light() -> void:
 	var reach := 280.0 if talents.has("glow") else 180.0
 	light_id -= 1
 	for wall in walls:
-		if wall.kind == "тьма" and absf(wall.position.x - hero.position.x) < reach:
+		if wall.kind == "дым" and absf(wall.position.x - hero.position.x) < reach:
 			wall.dispel()
 	for enemy in blots:
 		if absf(enemy.position.x - hero.position.x) < reach:
@@ -296,9 +296,6 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		wall.step(delta)
 	for shard in stars:
 		shard.step(delta)
-	if talking():
-		_listen(delta, next or jump or attack)
-		return
 	if down_time > 0.0:
 		# darken over the last moment, then wake up at the start
 		down_time -= delta
@@ -307,6 +304,9 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 			_revive()
 	else:
 		fade.color.a = maxf(0.0, fade.color.a - delta * 1.5)
+	if talking():
+		_listen(delta, next or jump or attack)
+		return
 	if absf(knock) > 5.0:
 		knock *= pow(0.004, delta)
 	var before := hero.position.x
