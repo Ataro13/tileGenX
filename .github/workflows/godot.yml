@@ -51,7 +51,7 @@ jobs:
       - name: Screenshots 2
         if: always()
         run: |
-          for f in ~/.local/share/godot/app_userdata/*/shot_[3-4]_*.jpg; do
+          for f in ~/.local/share/godot/app_userdata/*/shot_{3_,4_firebird}*.jpg; do
             [ -e "$f" ] || continue
             mkdir -p shots && cp "$f" shots/
             base64 -w0 "$f" | fold -w 4000 | awk -v n="$(basename "$f" .jpg)" '{ printf "::notice title=%s.%02d::%s\n", n, NR, $0 }'
@@ -59,7 +59,7 @@ jobs:
       - name: Screenshots 3
         if: always()
         run: |
-          for f in ~/.local/share/godot/app_userdata/*/shot_[5-7]_*.jpg; do
+          for f in ~/.local/share/godot/app_userdata/*/shot_{4_parry,[5-7]_}*.jpg; do
             [ -e "$f" ] || continue
             mkdir -p shots && cp "$f" shots/
             base64 -w0 "$f" | fold -w 4000 | awk -v n="$(basename "$f" .jpg)" '{ printf "::notice title=%s.%02d::%s\n", n, NR, $0 }'

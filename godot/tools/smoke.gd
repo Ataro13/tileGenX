@@ -139,7 +139,7 @@ func _play(p: Node2D) -> void:
 		shot("5_forest")
 	if game.arena and game.boss.state in ["rootWind", "clawWind"]:
 		shot("6_boss")
-	if enemy != null:
+	if enemy != null and not Level.in_pit(x):
 		var side := 1 if enemy.position.x > x else -1
 		if absf(enemy.position.x - x) > enemy.reach() + 55:
 			move(side)
