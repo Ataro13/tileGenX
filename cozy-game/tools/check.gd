@@ -326,11 +326,19 @@ func _ready() -> void:
 	moved_scene.get_node("Старт").position = Vector2(600, 450)
 	add_child(moved_scene)
 	moved_scene.set_physics_process(false)
-	moved_scene.camera.position.x = 2000.0
+	moved_scene.camera.position = Vector2(1234, 270)
 	moved_scene.camera.force_update_scroll()
 	for n in 3:
 		await get_tree().process_frame
-	expect(moved_scene.get_node("Острова/ОстровЛевый").global_position == Vector2(1234, 222), "a far island stays where it is put")
+	expect(moved_scene.get_node("Острова/ОстровЛевый").global_position == Vector2(1234, 222), "a far island is where it is put when the camera gets there")
+	moved_scene.camera.position.x += 500.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	expect(absf(moved_scene.get_node("Острова/ОстровЛевый").global_position.x - 1234.0 - 350.0) < 0.1, "and it lags behind like a far thing")
+	moved_scene.camera.position = Vector2(480, 270)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	expect(moved_scene.get_node("Древо/ДревоЭха").global_position == Vector2(735, 548), "the great tree starts where it stands in the editor")
 	expect(moved_scene.islets[0].global_position == first_islet + Vector2(0, -32) and moved_scene.islets[0].position == moved_scene.islets[0].global_position, "a moved group keeps its physics")
 	expect(moved_scene.hero.position == Vector2(600, 450), "she starts where the start marker is")
 	moved_scene.queue_free()

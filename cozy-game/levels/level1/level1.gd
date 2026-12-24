@@ -6,8 +6,9 @@ extends Node2D
 const LUMI := preload("res://characters/lumi/lumi.tscn")
 const LIGHT_COOLDOWN := 7.0
 const LEVEL := 1
-# the layers of far things you can drag about; they stay exactly where you put them
-const FAR_LAYERS := ["ДальниеДомики", "Древо", "Китенок", "Острова"]
+# How far away each layer of distant things is: 0 hangs still on the screen, 1 moves
+# with the ground. Smaller is farther.
+const DEPTH := {"ДальниеДомики": 0.2, "Древо": 0.16, "Китенок": 0.2, "Острова": 0.3}
 var bottom := 800                # the lowest the camera looks, from the painted ground
 var top := 0
 
@@ -18,8 +19,7 @@ var hero := Hero.new()
 var blot: Blot                      # the first one, used by the check scene
 var blots: Array[Blot] = []
 var camera := Camera2D.new()
-var whale: Sprite2D
-var whale_home := Vector2.ZERO
+var far := []                    # [picture, place in the editor, depth, camera x it was placed for]
 var time := 0.0
 var keys_down := {}
 const MAX_HEALTH := 3
@@ -53,22 +53,11 @@ var safe := Vector2.ZERO         # last firm ground, for climbing back out of a 
 var pause := PauseMenu.new()
 var light_id := 0                # negative, so a burst never looks like a tail swipe
 
-# before the layers wake up and move themselves: no parallax for placed pictures,
-# so the game shows them where the editor does
-func _enter_tree() -> void:
-	for name in FAR_LAYERS:
-		var layer := get_node_or_null(NodePath(name)) as Parallax2D
-		if layer:
-			layer.scroll_offset = layer.position
-			layer.scroll_scale = Vector2.ONE
-
 func _ready() -> void:
 	_add_layout()
 	hero.floor_y = ground_y
 	hero.max_x = length - 60.0
-	whale = get_node_or_null("Китенок/Кит")
-	if whale:
-		whale_home = whale.position
+	_place_far()
 	add_child(_fireflies())
 	for child in get_node("Враги").get_children():
 		if child is Blot:
@@ -126,6 +115,31 @@ func _ready() -> void:
 		fade.color.a = 1.0
 
 # The painted layers and the objects on them are under the node "Уровень".
+# The distance effect that keeps your placing. The layers themselves are stopped and
+# their pictures are shifted here: each one is exactly where you put it when the camera
+# is there (what is on the first screen - at the start of the level), and lags behind
+# the ground as the camera moves on.
+func _place_far() -> void:
+	for name in DEPTH:
+		var layer := get_node_or_null(NodePath(name)) as Parallax2D
+		if layer == null:
+			continue
+		layer.scroll_offset = layer.position
+		layer.scroll_scale = Vector2.ONE
+		for child in layer.get_children():
+			if child is Node2D:
+				var x: float = layer.position.x + child.position.x
+				far.append([child, child.position, DEPTH[name], 480.0 if x < 960.0 else x])
+
+func _process(_delta: float) -> void:
+	for item in far:
+		var picture: Node2D = item[0]
+		var seen := Vector2(camera.position.x - item[3], camera.position.y - 270.0)
+		var at: Vector2 = item[1] + Vector2(seen.x * (1.0 - item[2]), seen.y)
+		if str(picture.name).begins_with("Кит"):      # the cloud whales drift and bob
+			at += Vector2(sin(time * 0.05) * 160.0, sin(time * 0.6) * 8.0)
+		picture.position = at
+
 func _add_layout() -> void:
 	# a group dragged as a whole: hand its shift down to the things in it
 	for name in ["Уровень", "Декорации", "Враги"]:
@@ -452,9 +466,6 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 			_gain_star()
 	_teach()
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
-	# the cloud whale drifts and bobs around the place it was put
-	if whale:
-		whale.position = whale_home + Vector2(sin(time * 0.05) * 220.0, sin(time * 0.6) * 8.0)
 	_watch_pits()
 	_follow(delta)
 	for enemy in blots:
