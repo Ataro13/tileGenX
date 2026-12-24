@@ -1,5 +1,6 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
+[ext_resource type="PackedScene" path="res://levels/level1/training/training.tscn" id="training"]
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://enemies/blot.gd" id="blot"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/sky.png" id="t1"]
@@ -131,6 +132,8 @@ position = Vector2(140, 458)
 texture = ExtResource("t14")
 centered = false
 offset = Vector2(-103, -200)
+
+[node name="Обучение" parent="." instance=ExtResource("training")]
 
 [node name="Враги" type="Node2D" parent="."]
 

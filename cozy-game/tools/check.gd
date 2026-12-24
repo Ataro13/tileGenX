@@ -83,6 +83,70 @@ func _ready() -> void:
 		top = minf(top, hero.position.y)
 	expect(seen.has("jump") and seen.has("fall") and top < hero.floor_y - 60 and hero.position.y == hero.floor_y, "Lumi jumps and lands")
 
+	# training: at first only running, jumping and the tail
+	expect(not show.talents.has("roll") and not show.talents.has("light"), "roll and light are locked at the start")
+	hero.position.x = 300.0
+	show.tick(1.0 / 60, 0.0, false, true, false, true)
+	expect(not hero.rolling and not hero.using_skill, "locked skills do nothing")
+	expect(show.tutorial.panel.visible and show.tutorial.words.text != "", "a training hint is shown")
+	expect(show.stars.size() == 15 and show.islets.size() == 5 and show.walls.size() == 2, "the training objects are in the level")
+	show.toggle_menu()
+	expect(show.menu.visible and not show.talents.learn("roll"), "the talent tree opens; no stars, no talent")
+	show.toggle_menu()
+
+	# stars are picked up, and an islet can be jumped onto
+	hero.position.x = 415.0
+	show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(show.talents.stars == 1, "Lumi picks up a star shard")
+	hero.position.x = 540.0
+	for n in 80:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, n == 0, false, false)
+	expect(hero.position.y == show.islets[0].position.y, "Lumi lands on an islet")
+	for n in 80:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, -1.0 if n < 30 else 0.0, false, false, false)
+	expect(hero.position.y == show.ground_y, "she drops off its edge")
+
+	# thorns stop her until she can roll
+	var thorns: Obstacle = show.walls[0]
+	hero.position.x = thorns.position.x - 80.0
+	for n in 40:
+		show.tick(1.0 / 60, 1.0, false, false, false)
+	expect(hero.position.x <= thorns.position.x - thorns.half_width + 0.1, "thorns block the way")
+	show.talents.stars = 7
+	show.toggle_menu()
+	show.menu.buttons.roll.pressed.emit()
+	if DisplayServer.get_name() != "headless":
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var tree := get_viewport().get_texture().get_image()
+		tree.resize(480, 270, Image.INTERPOLATE_NEAREST)
+		tree.save_jpg("user://shot_menu.jpg", 0.5)
+	show.menu.buttons.light.pressed.emit()
+	show.toggle_menu()
+	expect(hero.can_roll and hero.can_skill and show.talents.stars == 0, "both skills are learned for 7 shards")
+	hero.art.scale.x = 1.0
+	show.tick(1.0 / 60, 0.0, false, false, false, true)
+	for n in 40:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(hero.position.x > thorns.position.x + thorns.half_width - 0.1, "a roll takes her through the thorns")
+
+	# the dark veil gives way only to the light
+	var veil: Obstacle = show.walls[1]
+	hero.position.x = veil.position.x - 70.0
+	for n in 30:
+		show.tick(1.0 / 60, 1.0, false, false, false)
+	expect(hero.position.x <= veil.position.x - veil.half_width + 0.1, "the veil blocks the way")
+	show.tick(1.0 / 60, 0.0, false, true, false)
+	for n in 70:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	for n in 50:
+		show.tick(1.0 / 60, 1.0, false, false, false)
+	expect(veil.gone and hero.position.x > veil.position.x + 40.0, "the light clears the veil")
+
 	# three swipes destroy the blot, one health point each
 	expect(show.blots.size() == 3, "three blots are placed in the scene")
 	for node in ["Декорации/ДомЛуми", "Древо/ДревоЭха", "ДальниеДомики/Домик1", "Старт"]:
@@ -128,7 +192,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	expect(hero.position.x > 1550.0 and show.camera.position.x > 1500.0, "the camera follows Lumi")
 	expect(not blot.alive() or blot.health == 3, "the blot comes back whole")
-	for id in ["jump", "land", "step", "attack", "roll", "light", "blot_hit", "blot_pop"]:
+	for id in ["jump", "land", "attack", "roll", "light", "blot_hit", "blot_pop", "star", "learn"]:
 		expect(show.sound.played.has(id), "the sound %s is played" % id)
 	expect(show.sound.music.stream != null and show.sound.music.playing, "the island music plays")
 

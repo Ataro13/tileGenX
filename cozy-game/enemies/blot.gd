@@ -28,11 +28,11 @@ func alive() -> bool:
 	return away <= 0.0
 
 # true when this swipe has hit for the first time
-func hit(attack_id: int, from_x: float) -> bool:
+func hit(attack_id: int, from_x: float, power := 1) -> bool:
 	if not alive() or attack_id == last_attack:
 		return false
 	last_attack = attack_id
-	health -= 1
+	health -= power
 	flash = 0.12
 	var side := signf(position.x - from_x)
 	knock = 250.0 * (side if side != 0.0 else 1.0)

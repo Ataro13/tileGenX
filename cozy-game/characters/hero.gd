@@ -20,9 +20,10 @@ var rolling := false
 var attack_id := 0          # lets a target count each swipe only once
 var hurt_time := 0.0        # still reeling from a hit
 var dead := false
-var stride := 0.0           # time to the next footstep
+var can_roll := true
+var can_skill := true
 
-# "jump", "land", "step", "attack", "roll", "light": the level turns these into sounds
+# "jump", "land", "attack", "roll", "light": the level turns these into sounds
 signal did(action: String)
 
 func setup(scene: PackedScene) -> void:
@@ -86,7 +87,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 	var grounded := position.y >= floor_y
 	if rolling and not player.is_playing():
 		rolling = false
-	if roll and grounded and not rolling and not using_skill:
+	if roll and can_roll and grounded and not rolling and not using_skill:
 		rolling = true
 		attacking = false
 		if axis != 0.0:
@@ -95,6 +96,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 		did.emit("roll")
 	if rolling:
 		position.x = clampf(position.x + facing() * roll_speed * delta, min_x, max_x)
+		_fall(delta)                # a roll off an islet drops down
 		return
 	if using_skill and not player.is_playing():
 		using_skill = false
@@ -105,7 +107,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 		attack_id += 1
 		_play("attack")
 		did.emit("attack")
-	if skill and grounded and not using_skill and not attacking:
+	if skill and can_skill and grounded and not using_skill and not attacking:
 		using_skill = true
 		_play("skill")
 		did.emit("light")
@@ -126,10 +128,6 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 			_play("jump" if fall_speed < 0.0 else "fall")
 	elif not attacking:
 		_play("run" if axis != 0.0 else "idle")
-	stride -= delta
-	if position.y >= floor_y and axis != 0.0 and not attacking and stride <= 0.0:
-		stride = 0.28
-		did.emit("step")
 
 func facing() -> float:
 	return art.scale.x

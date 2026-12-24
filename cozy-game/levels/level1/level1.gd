@@ -4,6 +4,7 @@
 extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
+const TRAINING := preload("res://levels/level1/training/training.tscn")
 
 @export var length := 2880.0        # how far Lumi can walk
 @export var ground_y := 450.0       # where her feet stand
@@ -25,6 +26,15 @@ var fade := ColorRect.new()
 var sound := Sound.new()
 var down_time := 0.0             # > 0 while Lumi lies fainted
 const DOWN_SECONDS := 2.8
+var talents := Talents.new()
+var menu := TalentMenu.new(talents)
+var tutorial := Tutorial.new()
+var help := Label.new()
+var stars: Array[StarShard] = []
+var islets: Array[Islet] = []
+var walls: Array[Obstacle] = []
+var rewarded := {}               # blots that have already given their shard
+var light_id := 0                # negative, so a burst never looks like a tail swipe
 
 func _ready() -> void:
 	hero.floor_y = ground_y
@@ -44,6 +54,8 @@ func _ready() -> void:
 	add_child(sound)
 	sound.tune("music_island")
 	hero.did.connect(_on_hero)
+	_add_training()
+	_apply_talents()
 	camera.position = Vector2(480, 270)
 	camera.limit_left = 0
 	camera.limit_top = 0
@@ -52,25 +64,117 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
-	var help := Label.new()
 	help.position = Vector2(12, 512)
-	help.text = "A/D — бег · Пробел — прыжок · J — удар хвостом · Shift — кувырок · E — свет · M — звук"
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
 	fade.size = Vector2(960, 540)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(fade)
+	add_child(tutorial)
+	add_child(menu)
+	menu.learned.connect(_on_learned)
 	# coming from the cutscene the level fades in
 	if Engine.get_meta("from_intro", false):
 		Engine.remove_meta("from_intro")
 		fade.color.a = 1.0
 
+# The stars, islets and walls live in training/training.tscn. A level1.tscn that
+# was saved before they appeared gets them added here.
+func _add_training() -> void:
+	if not has_node("Обучение"):
+		var training := TRAINING.instantiate()
+		training.name = "Обучение"
+		add_child(training)
+		move_child(training, get_node("Враги").get_index())
+	for node in get_node("Обучение").find_children("*", "Sprite2D", true, false):
+		if node is StarShard:
+			stars.append(node)
+		elif node is Islet:
+			islets.append(node)
+		elif node is Obstacle:
+			walls.append(node)
+
+func _apply_talents() -> void:
+	hero.can_roll = talents.has("roll")
+	hero.can_skill = talents.has("light")
+	var keys := "A/D — бег · Пробел — прыжок · J — удар хвостом"
+	if hero.can_roll:
+		keys += " · Shift — кувырок"
+	if hero.can_skill:
+		keys += " · E — свет"
+	help.text = keys + " · I — таланты · M — звук"
+
+func _on_learned(id: String) -> void:
+	_apply_talents()
+	sound.play("learn")
+	hud.set_stars(talents.stars)
+	if id == "heart":
+		hud.add_heart()
+		health += 1
+		hud.set_health(health)
+
+func max_health() -> int:
+	return MAX_HEALTH + (1 if talents.has("heart") else 0)
+
+func _gain_star(count := 1) -> void:
+	talents.stars += count
+	hud.set_stars(talents.stars)
+	sound.play("star")
+
 func _on_hero(action: String) -> void:
-	if action == "step":
-		sound.play("step", -4.0, randf_range(0.85, 1.15))
-	else:
-		sound.play(action)
+	sound.play(action)
+	if action == "light":
+		_burst_light()
+
+# The light reaches walls of darkness and blots around her.
+func _burst_light() -> void:
+	var reach := 280.0 if talents.has("glow") else 180.0
+	light_id -= 1
+	for wall in walls:
+		if wall.kind == "тьма" and absf(wall.position.x - hero.position.x) < reach:
+			wall.dispel()
+	for enemy in blots:
+		if absf(enemy.position.x - hero.position.x) < reach:
+			_strike(enemy, light_id, 2 if talents.has("glow") else 1)
+
+func _strike(enemy: Blot, id: int, power: int) -> void:
+	if not enemy.hit(id, hero.position.x, power):
+		return
+	sound.play("blot_hit" if enemy.alive() else "blot_pop")
+	if not enemy.alive() and not rewarded.has(enemy):
+		rewarded[enemy] = true
+		_gain_star()
+
+func _standing_height() -> float:
+	var height := ground_y
+	for islet in islets:
+		if absf(hero.position.x - islet.position.x) < islet.half_width and hero.position.y <= islet.position.y + 1.0:
+			height = minf(height, islet.position.y)
+	return height
+
+func _hint() -> String:
+	var x := hero.position.x
+	if hero.dead:
+		return ""
+	for wall in walls:
+		if wall.gone or absf(x - wall.position.x) > 230.0 or x > wall.position.x:
+			continue
+		if wall.kind == "колючки":
+			return "Shift — кувырок. Прокатитесь под колючками!" if talents.has("roll") else "Колючки не перепрыгнуть. Нажмите I и откройте Кувырок (3 осколка)."
+		return "Нажмите E — свет разгонит тьму." if talents.has("light") else "Тьму хвостом не ударить. Нажмите I и откройте Свет (4 осколка)."
+	for enemy in blots:
+		if enemy.alive() and not rewarded.has(enemy) and absf(enemy.position.x - x) < 220.0:
+			return "Клякса! J или клик — удар хвостом. Прыжком её можно обойти."
+	if not talents.has("roll") and talents.stars >= 3:
+		return "Осколков хватает! Нажмите I — откройте Кувырок в Древе талантов."
+	if x < 430.0:
+		return "A / D — идти. Соберите осколки звёзд: за них открываются навыки."
+	if x < 720.0:
+		return "Пробел — прыжок. На островки можно запрыгнуть."
+	if x > length - 220.0:
+		return "Конец тестового участка. Дальше уровень ещё строится."
+	return ""
 
 func _fireflies() -> CPUParticles2D:
 	var motes := CPUParticles2D.new()
@@ -101,11 +205,28 @@ func _physics_process(delta: float) -> void:
 	var right := Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)
 	var left := Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)
 	var attack := Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if _pressed_now("menu", Input.is_physical_key_pressed(KEY_I)) or menu.visible and Input.is_physical_key_pressed(KEY_ESCAPE):
+		toggle_menu()
+	if menu.visible:
+		# remember what is held, so closing the menu does not make her jump or strike
+		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE))
+		_pressed_now("attack", attack)
+		return
+	if not hero.can_roll and (Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)) \
+			or not hero.can_skill and Input.is_physical_key_pressed(KEY_E):
+		tutorial.say("Этот навык ещё не открыт. Нажмите I — Древо талантов.")
 	tick(delta, float(right) - float(left),
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE)),
 		_pressed_now("skill", Input.is_physical_key_pressed(KEY_E)),
 		_pressed_now("attack", attack),
 		_pressed_now("roll", Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)))
+
+func toggle_menu() -> void:
+	if hero.dead and not menu.visible:
+		return
+	menu.toggle()
+	hero.process_mode = Node.PROCESS_MODE_DISABLED if menu.visible else Node.PROCESS_MODE_INHERIT
+	sound.play("pop")
 
 func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false) -> void:
 	time += delta
@@ -118,9 +239,22 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	else:
 		fade.color.a = maxf(0.0, fade.color.a - delta * 1.5)
 	if absf(knock) > 5.0:
-		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
 		knock *= pow(0.004, delta)
+	var before := hero.position.x
+	if absf(knock) > 5.0:
+		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
+	hero.floor_y = _standing_height()
 	hero.step(delta, axis, jump, skill, attack, roll)
+	for wall in walls:
+		wall.step(delta)
+		hero.position.x = wall.block(before, hero.position.x, hero.rolling, hero.facing())
+	for shard in stars:
+		shard.step(delta)
+		if not shard.taken and not hero.dead and absf(shard.position.x - hero.position.x) < 30.0 \
+				and absf(shard.position.y - (hero.position.y - 40.0)) < 48.0:
+			shard.take()
+			_gain_star()
+	tutorial.show_hint(delta, _hint())
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	# the cloud whale drifts and bobs around the place it was put
 	if whale:
@@ -133,8 +267,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		if hero.is_hitting():
 			var ahead := (enemy.position.x - hero.position.x) * hero.facing()
 			if ahead > -18.0 and ahead < 100.0 and hero.position.y > enemy.position.y - 50.0:
-				if enemy.hit(hero.attack_id, hero.position.x):
-					sound.play("blot_hit" if enemy.alive() else "blot_pop")
+				_strike(enemy, hero.attack_id, 2 if talents.has("power") else 1)
 	_touch_blots(delta)
 
 # A blot that touches Lumi takes a heart. Rolling slips through.
@@ -168,7 +301,7 @@ func hurt(from_x: float) -> void:
 	sound.fade_music(1.0)
 
 func _revive() -> void:
-	health = MAX_HEALTH
+	health = max_health()
 	hud.set_health(health)
 	knock = 0.0
 	invulnerable = 1.4
