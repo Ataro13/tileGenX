@@ -139,12 +139,13 @@ def cells():
     for a, b, top, bottom in ((152, 156, 7, 12), (156, 160, 5, 12), (160, 168, 3, 13), (168, 176, 3, 15),
                               (176, 184, 5, 15), (184, 192, 7, 15)):
         block(a, b, top, bottom)
-    for c in range(146, 201):
+    # cave wall: under the roof, and in the trench below ground level (also behind slopes)
+    for c in range(141, 205):
         for r in range(11, 21):
-            if (c, r) not in ground:
-                slope_here = c < 161 and r > 10 + (c - 141) // 2
-                if not slope_here and (c >= 152 or r >= 13):
-                    back[c, r] = ("wall",)
+            under_roof = 152 <= c < 192
+            solid = ground.get((c, r)) == "ground"
+            if not solid and (under_roof or r >= 14):
+                back[c, r] = ("wall",)
     for a, b in ((77, 81), (234, 241), (267, 272)):
         for c in range(a, b):
             for r in range(15, DEEP):
