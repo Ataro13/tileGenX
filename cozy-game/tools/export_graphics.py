@@ -49,3 +49,10 @@ LEVEL = b.ROOT.parent / "graphics" / "level1"
 shutil.rmtree(LEVEL, ignore_errors=True)
 shutil.copytree(b.ROOT / "levels" / "level1", LEVEL, ignore=shutil.ignore_patterns("*.gd*", "*.tscn", "*.json", "*.import"))
 shutil.copy(b.ROOT / "preview" / "level1.png", LEVEL / "view.png")
+
+# cutscene and interface
+for name, folder in [("intro", b.ROOT / "levels" / "intro"), ("ui", b.ROOT / "ui")]:
+    shutil.rmtree(b.ROOT.parent / "graphics" / name, ignore_errors=True)
+    (b.ROOT.parent / "graphics" / name).mkdir(parents=True)
+    for png in folder.glob("*.png"):
+        shutil.copy(png, b.ROOT.parent / "graphics" / name)

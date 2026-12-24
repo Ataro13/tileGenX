@@ -16,6 +16,13 @@ var whale: Sprite2D
 var whale_home := Vector2.ZERO
 var time := 0.0
 var keys_down := {}
+const MAX_HEALTH := 3
+var health := MAX_HEALTH
+var invulnerable := 0.0
+var knock := 0.0
+var walk_to := 0.0              # > 0 while Lumi steps out of her house by herself
+var hud := Hud.new(MAX_HEALTH)
+var fade := ColorRect.new()
 
 func _ready() -> void:
 	hero.floor_y = ground_y
@@ -39,13 +46,22 @@ func _ready() -> void:
 	camera.limit_bottom = 540
 	add_child(camera)
 	camera.make_current()
-	var hud := CanvasLayer.new()
+	add_child(hud)
 	var help := Label.new()
-	help.position = Vector2(12, 10)
+	help.position = Vector2(12, 512)
 	help.text = "A/D — бег · Пробел — прыжок · J — удар хвостом · Shift — кувырок · E — свет"
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
-	add_child(hud)
+	fade.color = Color(0.03, 0.02, 0.08, 0.0)
+	fade.size = Vector2(960, 540)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(fade)
+	# coming from the cutscene she walks out of her own door
+	if Engine.get_meta("from_intro", false):
+		Engine.remove_meta("from_intro")
+		walk_to = hero.position.x
+		hero.position.x = get_node("Декорации/ДомЛуми").position.x if has_node("Декорации/ДомЛуми") else walk_to - 100.0
+		fade.color.a = 1.0
 
 func _fireflies() -> CPUParticles2D:
 	var motes := CPUParticles2D.new()
@@ -84,6 +100,19 @@ func _physics_process(delta: float) -> void:
 
 func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false) -> void:
 	time += delta
+	fade.color.a = maxf(0.0, fade.color.a - delta * 1.5)
+	if walk_to > 0.0:
+		axis = 1.0
+		jump = false
+		skill = false
+		attack = false
+		roll = false
+		if hero.position.x >= walk_to:
+			walk_to = 0.0
+			axis = 0.0
+	if absf(knock) > 5.0:
+		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
+		knock *= pow(0.004, delta)
 	hero.step(delta, axis, jump, skill, attack, roll)
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	# the cloud whale drifts and bobs around the place it was put
@@ -98,3 +127,27 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 			var ahead := (enemy.position.x - hero.position.x) * hero.facing()
 			if ahead > -18.0 and ahead < 100.0 and hero.position.y > enemy.position.y - 50.0:
 				enemy.hit(hero.attack_id, hero.position.x)
+	_touch_blots(delta)
+
+# A blot that touches Lumi takes a heart. Rolling slips through.
+func _touch_blots(delta: float) -> void:
+	invulnerable = maxf(0.0, invulnerable - delta)
+	hero.modulate.a = 0.35 if invulnerable > 0.0 and fmod(invulnerable, 0.16) < 0.08 else 1.0
+	if invulnerable > 0.0 or hero.rolling:
+		return
+	for enemy in blots:
+		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 28.0 and hero.position.y > enemy.position.y - 26.0:
+			hurt(enemy.position.x)
+			return
+
+func hurt(from_x: float) -> void:
+	health -= 1
+	invulnerable = 1.4
+	knock = 320.0 if hero.position.x >= from_x else -320.0
+	if health <= 0:
+		# no game over: she wakes up again at the start with full hearts
+		health = MAX_HEALTH
+		knock = 0.0
+		hero.position = Vector2(get_node("Старт").position.x, ground_y)
+		fade.color.a = 1.0
+	hud.set_health(health)
