@@ -9,6 +9,9 @@ const LEVEL := 1
 # How far away each layer of distant things is: 0 hangs still on the screen, 1 moves
 # with the ground. Smaller is farther.
 const DEPTH := {"ДальниеДомики": 0.2, "Древо": 0.16, "Китенок": 0.2, "Острова": 0.3}
+# the night air between: the farther, the bluer and dimmer (white = no haze)
+const HAZE := {"ДальниеДомики": Color(0.66, 0.68, 0.9), "Древо": Color(0.82, 0.83, 0.98),
+	"Китенок": Color(0.76, 0.79, 0.96), "Острова": Color(0.77, 0.79, 0.95)}
 var bottom := 800                # the lowest the camera looks, from the painted ground
 var top := 0
 
@@ -126,6 +129,7 @@ func _place_far() -> void:
 			continue
 		layer.scroll_offset = layer.position
 		layer.scroll_scale = Vector2.ONE
+		layer.modulate = HAZE[name]
 		for child in layer.get_children():
 			if child is Node2D:
 				var x: float = layer.position.x + child.position.x
