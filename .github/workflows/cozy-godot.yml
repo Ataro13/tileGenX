@@ -97,9 +97,10 @@ jobs:
           cat > editor.sh <<'SH'
           "$RUNNER_TEMP/godot" --path cozy-game --editor --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x900 --position 0,0 > editor.log 2>&1 &
           sleep 40
-          import -window root -resize 960x540 -quality 45 editor.jpg
+          import -window root -resize 960x540 editor.jpg
           kill $!
           SH
           timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" bash editor.sh
           grep -E "EDITOR|ERROR" editor.log | head -8
-          base64 -w0 editor.jpg | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_editor.%02d::%s\n", NR, $0 }'
+          convert editor.jpg -crop 960x270+0+270 -quality 45 editor_b.jpg
+          base64 -w0 editor_b.jpg | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_editorb.%02d::%s\n", NR, $0 }'
