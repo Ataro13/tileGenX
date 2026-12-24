@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перо Жар-птицы</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; display: flex; align-items: center; justify-content: center; background: #0b0816; color: #fff3d6; font: 16px/1.45 Georgia, serif; overflow: hidden; }
+  #stage { position: relative; user-select: none; }
+  canvas#game { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7em; padding: 1em; text-align: center; background: rgba(10, 6, 24, .55); text-shadow: 0 2px 0 #110b1d; }
+  #overlay[hidden], #sign[hidden] { display: none; }
+  h1 { font-size: 3.2em; color: #ffcf57; line-height: 1.1; }
+  .go { color: #8dfaff; font-weight: bold; margin-top: .6em; }
+  .keys { font-size: .8em; color: #cfc4e8; }
+  #sign { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); white-space: pre; text-align: center; padding: .4em 1em; background: #2a1c33ee; border: 2px solid #b77b46; border-radius: 4px; pointer-events: none; }
+  #count { position: absolute; right: 1.1%; top: 2.6%; font-weight: bold; transform: translateX(-2em); text-shadow: 0 2px 0 #110b1d; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="384" height="216"></canvas>
+  <div id="sign" hidden></div>
+  <div id="count"></div>
+  <div id="overlay" hidden></div>
+</div>
+<script src="art.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
