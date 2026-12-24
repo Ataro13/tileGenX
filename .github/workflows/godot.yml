@@ -1,0 +1,55 @@
+name: Godot game (godot/)
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.6.2-stable
+
+jobs:
+  playthrough:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+      - name: Import the project
+        run: timeout 300 "$RUNNER_TEMP/godot" --headless --path godot --import 2>&1 | tee import.log
+      - name: Automated playthrough
+        run: |
+          set +e
+          timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/godot" --path godot \
+            --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --disable-vsync res://tools/smoke.tscn > run.log 2>&1
+          code=$?
+          cat run.log
+          report() { sed -z 's/%/%25/g; s/\n/%0A/g'; }
+          echo "::notice title=playthrough::exit $code%0A$(grep '^RESULT' run.log | report)"
+          errors=$(cat import.log run.log | grep -A3 -E '(SCRIPT |Parse |^)ERROR' | head -60)
+          if [ -n "$errors" ]; then echo "::error title=godot errors::$(echo "$errors" | report)"; fi
+          grep -q '^RESULT.*PASS' run.log && ! grep -q 'SCRIPT ERROR' run.log
+      - name: Screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          cp ~/.local/share/godot/app_userdata/*/shot_*.jpg shots/ 2>/dev/null || true
+          for f in shots/*.jpg; do
+            [ -e "$f" ] && echo "::notice title=$(basename "$f" .jpg)::$(base64 -w0 "$f")"
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
