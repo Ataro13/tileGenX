@@ -132,6 +132,11 @@ func _ready() -> void:
 			and side.call(corner, TileSet.CELL_NEIGHBOR_RIGHT_SIDE), "autotiling picks a corner")
 	expect(side.call(middle, TileSet.CELL_NEIGHBOR_TOP_SIDE) and side.call(middle, TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER), "and a middle")
 	trial.queue_free()
+	# the other two brushes, and plain pictures that need no shader
+	var pool: TileMapLayer = show.get_node("Уровень/Вода")
+	var source: TileSetAtlasSource = layer.tile_set.get_source(1)
+	expect(source.get_tile_animation_frames_count(Vector2i(0, 0)) == 8 and pool.get_used_cells().size() > 100, "the water is animated")
+	expect(layer.material == null and layer.tile_set.get_terrain_sets_count() == 3, "no shader, three brushes")
 	# the slimes on their own for twenty seconds: none leaves the ground or gets stuck
 	var moved := {}
 	for n in 1200:

@@ -4,7 +4,6 @@
 extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
-const LAYOUT := preload("res://levels/level1/layout/layout.tscn")
 const LIGHT_COOLDOWN := 7.0
 var bottom := 800                # the lowest the camera looks, from the painted ground
 var top := 0
@@ -103,13 +102,8 @@ func _ready() -> void:
 		Engine.remove_meta("from_intro")
 		fade.color.a = 1.0
 
-# The ground and everything on it lives in layout/layout.tscn.
+# The painted layers and the objects on them are under the node "Уровень".
 func _add_layout() -> void:
-	if not has_node("Уровень"):
-		var layout := LAYOUT.instantiate()
-		layout.name = "Уровень"
-		add_child(layout)
-		move_child(layout, get_node("Враги").get_index())
 	var ground: TileMapLayer = get_node("Уровень/Земля")
 	var used := ground.get_used_rect()
 	var cell := ground.tile_set.tile_size

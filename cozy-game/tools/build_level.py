@@ -2,7 +2,6 @@
 """Turns the drawings in source/level1 into the object pictures of the level.
 
     python3 tools/build_level.py            # redraw the pictures and the preview
-    python3 tools/build_level.py --scene    # ALSO rewrite level1.tscn (loses hand-placed objects!)
 
 Needs numpy and Pillow. The places of objects live in levels/level1/level1.tscn and are
 edited in Godot; this script only reads them for the preview.
@@ -217,8 +216,8 @@ def build():
            "lumi_house": lumi_house(), **main, **far_houses()}
     for name, im in art.items():
         im.save(ART / f"{name}.png")
-    if "--scene" in sys.argv or not SCENE.exists():
-        write_scene(art, places, GROUND_Y - above)
+    if "--scene" in sys.argv:
+        sys.exit("level1.tscn holds the painted level now and is never regenerated")
     return art
 
 
