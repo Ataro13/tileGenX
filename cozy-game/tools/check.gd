@@ -1,4 +1,4 @@
-# Used by CI: plays every animation of the hero, drives the showcase with the
+# Used by CI: plays every animation of the hero, drives the first level with the
 # hero's own movement code and saves a screenshot.
 extends Node
 
@@ -34,7 +34,7 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("user://shot_heroes.png")
 	stage.queue_free()
 
-	var show: Node2D = load("res://levels/showcase.tscn").instantiate()
+	var show: Node2D = load("res://levels/level1/level1.tscn").instantiate()
 	add_child(show)
 	show.set_physics_process(false)
 	var hero: Node2D = show.hero
@@ -85,7 +85,17 @@ func _ready() -> void:
 		await get_tree().process_frame
 		hero.step(1.0 / 60, 0.0, false, false)
 	expect(not hero.using_skill, "Lumi finishes the skill")
-	show.tick(1.0 / 60, 0.0, false, false, false)
+	# walk to the far end and take a picture there
+	hero.position.x = 1500.0
+	for n in 20:
+		show.tick(1.0 / 60, 1.0, false, false, false)
+		await get_tree().process_frame
+	expect(hero.position.x > 1550.0 and show.camera.position.x > 1500.0, "the camera follows Lumi")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var picture := get_viewport().get_texture().get_image()
+		picture.resize(480, 270, Image.INTERPOLATE_NEAREST)
+		picture.save_jpg("user://shot_level.jpg", 0.6)
 	expect(not blot.alive() or blot.health == 3, "the blot comes back whole")
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

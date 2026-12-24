@@ -43,3 +43,9 @@ for i in range(light_fx.COUNT):
     stage.alpha_composite(fx.crop((i * 128, 0, i * 128 + 128, 128)), (b.FOOT[0] + b.GLOW[0] - 64, b.FOOT[1] + 40 + b.GLOW[1] - 64))
     frames.append(stage)
 gif(frames, [90] * len(frames), OUT / "animations" / "skill.gif")
+
+# level backgrounds: the layers and a whole view
+LEVEL = b.ROOT.parent / "graphics" / "level1"
+shutil.rmtree(LEVEL, ignore_errors=True)
+shutil.copytree(b.ROOT / "levels" / "level1", LEVEL, ignore=shutil.ignore_patterns("*.gd*", "*.tscn", "*.json", "*.import"))
+shutil.copy(b.ROOT / "preview" / "level1.png", LEVEL / "view.png")

@@ -1,0 +1,48 @@
+{
+ "length": 2880,
+ "ground_y": 450,
+ "layers": [
+  {
+   "name": "sky",
+   "scroll": 0.0,
+   "x": 0,
+   "y": 0,
+   "repeat": 0
+  },
+  {
+   "name": "tree",
+   "scroll": 0.06,
+   "x": 520,
+   "y": 66,
+   "repeat": 0
+  },
+  {
+   "name": "mountains",
+   "scroll": 0.14,
+   "x": 0,
+   "y": 262,
+   "repeat": 1920
+  },
+  {
+   "name": "whale",
+   "scroll": 0.2,
+   "x": 210,
+   "y": 70,
+   "repeat": 0
+  },
+  {
+   "name": "islands",
+   "scroll": 0.3,
+   "x": 40,
+   "y": 190,
+   "repeat": 1100
+  },
+  {
+   "name": "ground",
+   "scroll": 1.0,
+   "x": 0,
+   "y": 436,
+   "repeat": 2376
+  }
+ ]
+}

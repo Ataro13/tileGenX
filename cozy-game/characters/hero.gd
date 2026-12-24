@@ -8,6 +8,8 @@ extends Node2D
 @export var jump_speed := 480.0
 @export var gravity := 1350.0
 @export var floor_y := 450.0
+@export var min_x := 60.0
+@export var max_x := 900.0
 
 var art: Node2D
 var player: AnimationPlayer
@@ -46,7 +48,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 			art.scale.x = signf(axis)
 		_play("roll")
 	if rolling:
-		position.x = clampf(position.x + facing() * roll_speed * delta, 60.0, 900.0)
+		position.x = clampf(position.x + facing() * roll_speed * delta, min_x, max_x)
 		return
 	if using_skill and not player.is_playing():
 		using_skill = false
@@ -64,7 +66,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 	if axis != 0.0 and not attacking:
 		art.scale.x = signf(axis)
 	var speed := run_speed * (0.35 if attacking and grounded else 1.0)
-	position.x = clampf(position.x + axis * speed * delta, 60.0, 900.0)
+	position.x = clampf(position.x + axis * speed * delta, min_x, max_x)
 	if jump and grounded:
 		fall_speed = -jump_speed
 		position.y -= 1.0

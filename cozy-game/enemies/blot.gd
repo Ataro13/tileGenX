@@ -7,6 +7,7 @@ extends Node2D
 @export var speed := 36.0
 @export var roam := 75.0
 @export var respawn_time := 2.0
+@export var limit_x := 930.0
 
 var health := 3
 var home := 0.0
@@ -66,7 +67,7 @@ func step(delta: float) -> void:
 			position.x += direction * speed * delta
 			if absf(position.x - home) > roam:
 				direction = signf(home - position.x)
-		position.x = clampf(position.x, 30.0, 930.0)
+		position.x = clampf(position.x, 30.0, limit_x)
 	queue_redraw()
 
 func _draw() -> void:
