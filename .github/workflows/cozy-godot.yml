@@ -64,3 +64,42 @@ jobs:
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_water.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_water.%02d::%s\n", NR, $0 }'
+      # Opens level1.tscn in the real editor with the ground layer selected and takes a picture.
+      - name: Picture of the editor
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          mkdir -p cozy-game/addons/shot
+          printf '[plugin]\nname="shot"\ndescription=""\nauthor=""\nversion="1"\nscript="shot.gd"\n' > cozy-game/addons/shot/plugin.cfg
+          cat > cozy-game/addons/shot/shot.gd <<'GD'
+          @tool
+          extends EditorPlugin
+
+          func _enter_tree() -> void:
+          	get_tree().create_timer(8.0).timeout.connect(_open)
+
+          func _open() -> void:
+          	EditorInterface.open_scene_from_path("res://levels/level1/level1.tscn")
+          	await get_tree().create_timer(4.0).timeout
+          	var layer := EditorInterface.get_edited_scene_root().get_node("Уровень/Земля")
+          	EditorInterface.get_selection().clear()
+          	EditorInterface.get_selection().add_node(layer)
+          	EditorInterface.edit_node(layer)
+          	EditorInterface.set_main_screen_editor("2D")
+          	await get_tree().create_timer(2.0).timeout
+          	var key := InputEventKey.new()
+          	key.keycode = KEY_F
+          	key.pressed = true
+          	Input.parse_input_event(key)
+          	print("EDITOR ready")
+          GD
+          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/shot/plugin.cfg")\n' >> cozy-game/project.godot
+          cat > editor.sh <<'SH'
+          "$RUNNER_TEMP/godot" --path cozy-game --editor --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x900 --position 0,0 > editor.log 2>&1 &
+          sleep 40
+          import -window root -resize 960x540 -quality 45 editor.jpg
+          kill $!
+          SH
+          timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" bash editor.sh
+          grep -E "EDITOR|ERROR" editor.log | head -8
+          base64 -w0 editor.jpg | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_editor.%02d::%s\n", NR, $0 }'
