@@ -51,6 +51,9 @@ func _ready() -> void:
 	expect(seen.has("jump") and seen.has("fall") and top < hero.floor_y - 60 and hero.position.y == hero.floor_y, "Lumi jumps and lands")
 
 	# three swipes destroy the blot, one health point each
+	expect(show.blots.size() == 3, "three blots are placed in the scene")
+	for node in ["Декорации/ДомЛуми", "Древо/ДревоЭха", "ДальниеДомики/Домик1", "Старт"]:
+		expect(show.has_node(node), "the scene has %s" % node)
 	var blot: Node2D = show.blot
 	blot.speed = 0.0
 	for swipe in 3:

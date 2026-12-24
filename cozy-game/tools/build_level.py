@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Turns the drawings in source/level1 into parallax layers, their layout and a scrolling preview.
+"""Turns the drawings in source/level1 into the object pictures of the level.
 
-    python3 tools/build_level.py
+    python3 tools/build_level.py            # redraw the pictures and the preview
+    python3 tools/build_level.py --scene    # ALSO rewrite level1.tscn (loses hand-placed objects!)
 
-Needs numpy and Pillow. Layer speeds and places are written to levels/level1/layout.json,
-which the Godot level reads.
+Needs numpy and Pillow. The places of objects live in levels/level1/level1.tscn and are
+edited in Godot; this script only reads them for the preview.
 """
-import json
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +17,9 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "source" / "level1"
 OUT = ROOT / "levels" / "level1"
+ART = OUT / "objects"
+SCENE = OUT / "level1.tscn"
+HAZE = np.array((100, 112, 180))     # distant things fade towards the sky
 VIEW = (960, 540)
 LENGTH = 2880               # how far Lumi can walk, in pixels
 GROUND_Y = 450              # where her feet stand
@@ -112,7 +116,74 @@ def tree():
 
 
 def islands():
-    return sized(star_bridge(without_cliffs(keyed("islands"))).crop((270, 270, 1160, 640)), width=470)
+    """The two near islands and the bridge as separate objects, plus where they belong."""
+    crop = (270, 270, 1160, 640)
+    clean = without_cliffs(keyed("islands"))
+    a = np.array(clean)
+    a[:, 628:808, 3] = 0
+    clean = Image.fromarray(a, "RGBA")
+    blank = np.zeros_like(a)
+    blank[:, 628:808, 3] = 0
+    bridge = star_bridge(Image.fromarray(blank, "RGBA"))
+    k = 360 / 872                                   # one scale for all three, so the bridge still fits
+    art, places = {}, {}
+    for name, im, window in [("island_left", clean, (270, 270, 628, 640)), ("bridge", bridge, (560, 380, 880, 560)),
+                             ("island_right", clean, (808, 270, 1160, 640))]:
+        part = im.crop(window)
+        box = part.getbbox()
+        part = part.crop(box)
+        art[name] = pixels(part, (round(part.width * k), round(part.height * k)))
+        # bottom centre of the piece inside the group
+        cx = (window[0] + (box[0] + box[2]) / 2 - crop[0]) * k
+        bottom = (window[1] + box[3] - crop[1]) * k
+        places[name] = (round(cx), round(bottom))
+    return art, places
+
+
+def far_houses():
+    """Every small distant island becomes its own faded object."""
+    im = keyed("far_houses")
+    small = np.array(im.getchannel("A").resize((im.width // 4, im.height // 4), Image.Resampling.NEAREST)) > 0
+    h, w = small.shape
+    seen = np.zeros_like(small)
+    found = []
+    for y0, x0 in zip(*np.nonzero(small)):
+        if seen[y0, x0]:
+            continue
+        seen[y0, x0] = True
+        todo, part, cut = [(y0, x0)], [], False
+        while todo:
+            y, x = todo.pop()
+            part.append((y, x))
+            cut |= x < 2 or x > w - 3
+            for ny in (y - 1, y, y + 1):
+                for nx in (x - 1, x, x + 1):
+                    if 0 <= ny < h and 0 <= nx < w and small[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        todo.append((ny, nx))
+        if not cut and len(part) > 300:
+            found.append(part)
+    found.sort(key=lambda part: min(x for _, x in part))
+    out = {}
+    for i, part in enumerate(found, 1):
+        mine = np.zeros_like(small)
+        for y, x in part:
+            mine[y, x] = True
+        mine = Image.fromarray(mine.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3)).resize(im.size, Image.Resampling.NEAREST)
+        a = np.array(im)
+        a[..., 3][np.array(mine) == 0] = 0
+        one = Image.fromarray(a, "RGBA")
+        one = one.crop(one.getbbox())
+        a = np.array(pixels(one, (round(one.width * 0.5), round(one.height * 0.5)), 64)).astype(float)
+        grey = a[..., :3].mean(-1, keepdims=True)
+        a[..., :3] += (grey - a[..., :3]) * 0.2                     # less saturated
+        a[..., :3] += (HAZE - a[..., :3]) * 0.42                    # and further away
+        out[f"far_house_{i}"] = Image.fromarray(a.astype(np.uint8), "RGBA")
+    return out
+
+
+def lumi_house():
+    return sized(keyed("lumi_house"), height=200)
 
 
 def whale():
@@ -139,52 +210,133 @@ def ground():
 
 
 def build():
-    OUT.mkdir(parents=True, exist_ok=True)
+    ART.mkdir(parents=True, exist_ok=True)
     grass, above = ground()
-    art = {"sky": sky(), "mountains": mountains(), "tree": tree(), "islands": islands(), "whale": whale(), "ground": grass}
+    main, places = islands()
+    art = {"sky": sky(), "mountains": mountains(), "tree": tree(), "whale": whale(), "ground": grass,
+           "lumi_house": lumi_house(), **main, **far_houses()}
     for name, im in art.items():
-        im.save(OUT / f"{name}.png")
-    layers = [  # back to front; scroll: share of the camera movement
-        {"name": "sky", "scroll": 0.0, "x": 0, "y": 0, "repeat": 0},
-        {"name": "mountains", "scroll": 0.14, "x": 0, "y": 262, "repeat": art["mountains"].width},
-        {"name": "mountains", "scroll": 0.1, "x": 0, "y": 270, "repeat": art["mountains"].width},
-        {"name": "tree", "scroll": 0.16, "x": 500, "y": 58, "repeat": 0},
-        {"name": "whale", "scroll": 0.2, "x": 190, "y": 62, "repeat": 0},
-        {"name": "islands", "scroll": 0.3, "x": 14, "y": 205, "repeat": 1500},
-        {"name": "ground", "scroll": 1.0, "x": 0, "y": GROUND_Y - above, "repeat": art["ground"].width},
-    ]
-    layout = {"length": LENGTH, "ground_y": GROUND_Y, "layers": layers}
-    (OUT / "layout.json").write_text(json.dumps(layout, indent=1), encoding="utf-8")
-    return art, layout
+        im.save(ART / f"{name}.png")
+    if "--scene" in sys.argv or not SCENE.exists():
+        write_scene(art, places, GROUND_Y - above)
+    return art
 
 
-def view(art, layout, camera):
+def write_scene(art, places, grass_top):
+    """The starting arrangement. Objects stand on their bottom centre, so y = where they touch down."""
+    textures, nodes = [], []
+
+    def texture(name):
+        if name not in textures:
+            textures.append(name)
+        return textures.index(name) + 1
+
+    def sprite(node, parent, name, x, y, corner=False):
+        lines = [f'[node name="{node}" type="Sprite2D" parent="{parent}"]', f"position = Vector2({x}, {y})",
+                 f'texture = ExtResource("t{texture(name)}")', "centered = false"]
+        if not corner:
+            lines.append(f"offset = Vector2({-(art[name].width // 2)}, {-art[name].height})")
+        nodes.append("\n".join(lines))
+
+    def layer(node, scroll, repeat=0):
+        lines = [f'[node name="{node}" type="Parallax2D" parent="."]', f"scroll_scale = Vector2({scroll}, 1)"]
+        if repeat:
+            lines += [f"repeat_size = Vector2({repeat}, 0)", "repeat_times = 3"]
+        nodes.append("\n".join(lines))
+
+    def group(node, kind="Node2D", parent=".", extra=""):
+        nodes.append(f'[node name="{node}" type="{kind}" parent="{parent}"]' + extra)
+
+    layer("Небо", 0)
+    sprite("Картинка", "Небо", "sky", 0, 0, corner=True)
+    layer("Горы", 0.1, art["mountains"].width)
+    sprite("Картинка", "Горы", "mountains", 0, 270, corner=True)
+    layer("ДальниеДомики", 0.13)
+    spots = [(75, 232), (548, 152), (392, 405), (905, 150), (1130, 320), (1290, 190)]
+    far = [n for n in art if n.startswith("far_house_")]
+    for i, (name, (x, y)) in enumerate(zip(far, spots), 1):
+        sprite(f"Домик{i}", "ДальниеДомики", name, x, y)
+    layer("Древо", 0.16)
+    sprite("ДревоЭха", "Древо", "tree", 735, 548)
+    layer("Китенок", 0.2)
+    sprite("Кит", "Китенок", "whale", 300, 165)
+    layer("Острова", 0.3)
+    for node, name in [("ОстровЛевый", "island_left"), ("Мост", "bridge"), ("ОстровПравый", "island_right")]:
+        x, y = places[name]
+        sprite(node, "Острова", name, 205 + x, 165 + y)
+    group("Земля")
+    for i in range(2):
+        sprite(f"Кусок{i + 1}", "Земля", "ground", i * art["ground"].width, grass_top, corner=True)
+    group("Декорации")
+    sprite("ДомЛуми", "Декорации", "lumi_house", 140, 458)
+    group("Враги")
+    for i, x in enumerate((760, 1620, 2450), 1):
+        group(f"Клякса{i}", parent="Враги", extra=f'\nposition = Vector2({x}, {GROUND_Y})\nscale = Vector2(1.5, 1.5)\nscript = ExtResource("blot")')
+    group("Старт", "Marker2D", extra=f"\nposition = Vector2(262, {GROUND_Y})\ngizmo_extents = 24.0")
+    head = [f"[gd_scene load_steps={len(textures) + 3} format=3]", "",
+            '[ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]',
+            '[ext_resource type="Script" path="res://enemies/blot.gd" id="blot"]']
+    head += [f'[ext_resource type="Texture2D" path="res://levels/level1/objects/{n}.png" id="t{i}"]' for i, n in enumerate(textures, 1)]
+    root = f'[node name="Level1" type="Node2D"]\nscript = ExtResource("script")\nlength = {LENGTH}.0\nground_y = {GROUND_Y}.0'
+    SCENE.write_text("\n".join(head) + "\n\n" + root + "\n\n" + "\n\n".join(nodes) + "\n", encoding="utf-8")
+
+
+def read_scene():
+    """Sprites of the scene as (picture, x, y, scroll, repeat), in drawing order."""
+    text = SCENE.read_text(encoding="utf-8")
+    paths = {m[2]: m[1] for m in re.finditer(r'\[ext_resource type="Texture2D"[^\]]*?path="([^"]+)"[^\]]*?id="([^"]+)"', text)}
+    layers, out = {}, []
+
+    def vector(body, key, default):
+        m = re.search(rf"^{key} = Vector2\(([-\d.]+), ([-\d.]+)\)", body, re.M)
+        return (float(m[1]), float(m[2])) if m else default
+
+    for block in re.split(r"\n(?=\[node )", text):
+        head, _, body = block.partition("\n")
+        name, parent = re.search(r'name="([^"]+)"', head), re.search(r'parent="([^"]+)"', head)
+        if not name or not parent:
+            continue
+        if 'type="Parallax2D"' in head:
+            layers[name[1]] = (vector(body, "scroll_scale", (1, 1))[0], vector(body, "repeat_size", (0, 0))[0], vector(body, "position", (0, 0)))
+        m = re.search(r'^texture = ExtResource\("([^"]+)"\)', body, re.M)
+        if 'type="Sprite2D"' in head and m:
+            scroll, repeat, base = layers.get(parent[1], (1.0, 0, (0, 0)))
+            pos, off = vector(body, "position", (0, 0)), vector(body, "offset", (0, 0))
+            path = ROOT / paths[m[1]].replace("res://", "")
+            out.append((path.stem, base[0] + pos[0] + off[0], base[1] + pos[1] + off[1], scroll, repeat))
+    return out
+
+
+def view(art, scene, camera):
     """What the screen shows when its left edge is at `camera`."""
     screen = Image.new("RGBA", VIEW, (0, 0, 0, 255))
-    for layer in layout["layers"]:
-        im = art[layer["name"]]
-        x = layer["x"] - round(camera * layer["scroll"])
+    for name, x, y, scroll, repeat in scene:
+        im = art[name]
+        x, y = x - camera * scroll, round(y)
         places = [x]
-        if layer["repeat"]:
-            x %= layer["repeat"]
-            places = [x - layer["repeat"], x, x + layer["repeat"]]
+        if repeat:
+            x %= repeat
+            places = [x - repeat, x, x + repeat]
         for x in places:
-            screen.alpha_composite(im, (x, layer["y"])) if x >= 0 else screen.alpha_composite(im, (0, layer["y"]), (-x, 0)) if -x < im.width else None
+            x = round(x)
+            if -im.width < x < VIEW[0]:
+                screen.alpha_composite(im, (max(x, 0), max(y, 0)), (max(-x, 0), max(-y, 0)))
     return screen
 
 
-def preview(art, layout):
+def preview(art):
     """Lumi runs through the level."""
     import build_heroes as h
     sheet = Image.open(h.OUT / "lumi_sheet.png").convert("RGBA")
     index = {name: i for i, (name, _) in enumerate(h.POSES)}
+    scene = read_scene()
     frames = []
     for n in range(64):
         t = n * 0.07
-        x = 140 + 250 * t
-        camera = int(min(max(x - VIEW[0] / 2, 0), layout["length"] - VIEW[0]))
-        screen = view(art, layout, camera)
-        i = index[f"run{n % 8 + 1}"]
+        x = 262 + 250 * t
+        camera = int(min(max(x - VIEW[0] / 2, 0), LENGTH - VIEW[0]))
+        screen = view(art, scene, camera)
+        i = index[f"run{n % 8 + 1}" if n else "idle"]
         cell = sheet.crop((i % h.COLS * h.CELL[0], i // h.COLS * h.CELL[1], (i % h.COLS + 1) * h.CELL[0], (i // h.COLS + 1) * h.CELL[1]))
         screen.alpha_composite(cell, (int(x - camera) - h.FOOT[0], GROUND_Y - h.FOOT[1]))
         frames.append(screen.convert("RGB"))
@@ -198,4 +350,4 @@ def preview(art, layout):
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
-    preview(*build())
+    preview(build())

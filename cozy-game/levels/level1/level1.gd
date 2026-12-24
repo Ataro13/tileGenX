@@ -1,35 +1,35 @@
-# The first level: a mossy road under the fading Tree of Echo.
-# Layer pictures, speeds and places come from layout.json (tools/build_level.py).
+# The first level. Everything you see is a node in level1.tscn: move, copy or
+# delete objects there in the editor. This script only adds the hero, the camera,
+# the fireflies and the hints.
 extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
-const BLOTS := [760.0, 1620.0, 2450.0]
+
+@export var length := 2880.0        # how far Lumi can walk
+@export var ground_y := 450.0       # where her feet stand
 
 var hero := Hero.new()
 var blot: Blot                      # the first one, used by the check scene
 var blots: Array[Blot] = []
 var camera := Camera2D.new()
 var whale: Sprite2D
-var length := 2880.0
+var whale_home := Vector2.ZERO
 var time := 0.0
 var keys_down := {}
 
 func _ready() -> void:
-	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/level1/layout.json"))
-	length = layout.length
-	hero.floor_y = layout.ground_y
+	hero.floor_y = ground_y
 	hero.max_x = length - 60.0
-	for layer: Dictionary in layout.layers:
-		_add_layer(layer)
+	whale = get_node_or_null("Китенок/Кит")
+	if whale:
+		whale_home = whale.position
 	add_child(_fireflies())
-	for x: float in BLOTS:
-		var enemy := Blot.new()
-		enemy.position = Vector2(x, hero.floor_y)
-		enemy.limit_x = length - 30.0
-		add_child(enemy)
-		blots.append(enemy)
-	blot = blots[0]
-	hero.position = Vector2(140, hero.floor_y)
+	for child in get_node("Враги").get_children():
+		if child is Blot:
+			child.limit_x = length - 30.0
+			blots.append(child)
+	blot = blots[0] if blots else null
+	hero.position = Vector2(get_node("Старт").position.x, ground_y)
 	add_child(hero)
 	hero.setup(LUMI)
 	camera.position = Vector2(480, 270)
@@ -47,22 +47,6 @@ func _ready() -> void:
 	hud.add_child(help)
 	add_child(hud)
 
-func _add_layer(layer: Dictionary) -> void:
-	var parallax := Parallax2D.new()
-	parallax.scroll_scale = Vector2(layer.scroll, 1.0)
-	if layer.repeat > 0:
-		parallax.repeat_size = Vector2(layer.repeat, 0)
-		parallax.repeat_times = 3
-	var sprite := Sprite2D.new()
-	sprite.texture = load("res://levels/level1/%s.png" % layer.name)
-	sprite.centered = false
-	sprite.position = Vector2(layer.x, layer.y)
-	parallax.add_child(sprite)
-	add_child(parallax)
-	if layer.name == "whale":
-		whale = sprite
-
-# slow motes of light over the road
 func _fireflies() -> CPUParticles2D:
 	var motes := CPUParticles2D.new()
 	motes.position = Vector2(length / 2, 390)
@@ -102,11 +86,12 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	time += delta
 	hero.step(delta, axis, jump, skill, attack, roll)
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
-	# the cloud whale drifts and bobs
-	whale.position += Vector2(delta * 5.0, 0)
-	whale.position.y = 62.0 + sin(time * 0.6) * 8.0
-	if whale.position.x > 1200.0:
-		whale.position.x = -240.0
+	# the cloud whale drifts and bobs around the place it was put
+	if whale:
+		whale.position.x += delta * 5.0
+		whale.position.y = whale_home.y + sin(time * 0.6) * 8.0
+		if whale.position.x > 1200.0:
+			whale.position.x = -240.0
 	for enemy in blots:
 		enemy.step(delta)
 		if hero.is_hitting():

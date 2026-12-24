@@ -1,6 +1,154 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=17 format=3]
 
-[ext_resource type="Script" path="res://levels/level1/level1.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
+[ext_resource type="Script" path="res://enemies/blot.gd" id="blot"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/sky.png" id="t1"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/mountains.png" id="t2"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_1.png" id="t3"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_2.png" id="t4"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_3.png" id="t5"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_4.png" id="t6"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_5.png" id="t7"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/tree.png" id="t8"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/whale.png" id="t9"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/island_left.png" id="t10"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/bridge.png" id="t11"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/island_right.png" id="t12"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/ground.png" id="t13"]
+[ext_resource type="Texture2D" path="res://levels/level1/objects/lumi_house.png" id="t14"]
 
 [node name="Level1" type="Node2D"]
-script = ExtResource("1")
+script = ExtResource("script")
+length = 2880.0
+ground_y = 450.0
+
+[node name="Небо" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0, 1)
+
+[node name="Картинка" type="Sprite2D" parent="Небо"]
+position = Vector2(0, 0)
+texture = ExtResource("t1")
+centered = false
+
+[node name="Горы" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.1, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 3
+
+[node name="Картинка" type="Sprite2D" parent="Горы"]
+position = Vector2(0, 270)
+texture = ExtResource("t2")
+centered = false
+
+[node name="ДальниеДомики" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.13, 1)
+
+[node name="Домик1" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(75, 232)
+texture = ExtResource("t3")
+centered = false
+offset = Vector2(-45, -169)
+
+[node name="Домик2" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(548, 152)
+texture = ExtResource("t4")
+centered = false
+offset = Vector2(-83, -166)
+
+[node name="Домик3" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(392, 405)
+texture = ExtResource("t5")
+centered = false
+offset = Vector2(-57, -145)
+
+[node name="Домик4" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(905, 150)
+texture = ExtResource("t6")
+centered = false
+offset = Vector2(-82, -148)
+
+[node name="Домик5" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(1130, 320)
+texture = ExtResource("t7")
+centered = false
+offset = Vector2(-65, -157)
+
+[node name="Древо" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.16, 1)
+
+[node name="ДревоЭха" type="Sprite2D" parent="Древо"]
+position = Vector2(735, 548)
+texture = ExtResource("t8")
+centered = false
+offset = Vector2(-206, -396)
+
+[node name="Китенок" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.2, 1)
+
+[node name="Кит" type="Sprite2D" parent="Китенок"]
+position = Vector2(300, 165)
+texture = ExtResource("t9")
+centered = false
+offset = Vector2(-100, -93)
+
+[node name="Острова" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.3, 1)
+
+[node name="ОстровЛевый" type="Sprite2D" parent="Острова"]
+position = Vector2(283, 318)
+texture = ExtResource("t10")
+centered = false
+offset = Vector2(-70, -140)
+
+[node name="Мост" type="Sprite2D" parent="Острова"]
+position = Vector2(391, 269)
+texture = ExtResource("t11")
+centered = false
+offset = Vector2(-57, -36)
+
+[node name="ОстровПравый" type="Sprite2D" parent="Острова"]
+position = Vector2(496, 316)
+texture = ExtResource("t12")
+centered = false
+offset = Vector2(-68, -123)
+
+[node name="Земля" type="Node2D" parent="."]
+
+[node name="Кусок1" type="Sprite2D" parent="Земля"]
+position = Vector2(0, 436)
+texture = ExtResource("t13")
+centered = false
+
+[node name="Кусок2" type="Sprite2D" parent="Земля"]
+position = Vector2(2058, 436)
+texture = ExtResource("t13")
+centered = false
+
+[node name="Декорации" type="Node2D" parent="."]
+
+[node name="ДомЛуми" type="Sprite2D" parent="Декорации"]
+position = Vector2(140, 458)
+texture = ExtResource("t14")
+centered = false
+offset = Vector2(-103, -200)
+
+[node name="Враги" type="Node2D" parent="."]
+
+[node name="Клякса1" type="Node2D" parent="Враги"]
+position = Vector2(760, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("blot")
+
+[node name="Клякса2" type="Node2D" parent="Враги"]
+position = Vector2(1620, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("blot")
+
+[node name="Клякса3" type="Node2D" parent="Враги"]
+position = Vector2(2450, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("blot")
+
+[node name="Старт" type="Marker2D" parent="."]
+position = Vector2(262, 450)
+gizmo_extents = 24.0

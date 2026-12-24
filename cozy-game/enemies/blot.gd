@@ -1,5 +1,6 @@
 # A "blot of oblivion", the first shadow: it creeps about and bursts into
 # sparks after three swipes of the tail. It does not hurt the hero yet.
+@tool
 class_name Blot
 extends Node2D
 
@@ -21,7 +22,6 @@ var sparks: Array = []
 
 func _ready() -> void:
 	home = position.x
-	scale = Vector2(1.5, 1.5)
 	health = max_health
 
 func alive() -> bool:
