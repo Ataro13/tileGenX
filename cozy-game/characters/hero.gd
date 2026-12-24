@@ -104,7 +104,8 @@ func _surface() -> float:
 	for islet in islets:
 		if absf(position.x - islet.position.x) < islet.half_width and position.y <= islet.position.y + 0.01:
 			height = minf(height, islet.position.y)
-	return height
+	# rounded like position itself (32 bit), or on a slope she never "touches" it
+	return Vector2(0.0, height).y
 
 func _fall(delta: float) -> void:
 	if map != null:
