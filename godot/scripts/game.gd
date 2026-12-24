@@ -64,6 +64,7 @@ var clicked := 0               # mouse button pressed since the last tick
 
 var buffer := {}
 var foes: Array = []
+var graveyard: Array = []
 var boss: Node2D
 var player: Node2D
 var fx: Node2D
@@ -192,10 +193,24 @@ func _add_foe(kind: String, x: float, range_: float, health: float) -> Node2D:
 		foe_layer.move_child(boss, -1)
 	return e
 
+# Dead foes leave the scene but stay in memory until the next reset: the hero,
+# the training and a flying firebird may still hold a reference to them.
+func _discard(e: Node2D) -> void:
+	foes.erase(e)
+	foe_layer.remove_child(e)
+	graveyard.append(e)
+
 func _clear_foes() -> void:
-	for e in foes:
-		e.queue_free()
-	foes = []
+	for e in foes.duplicate():
+		_discard(e)
+
+func _empty_graveyard() -> void:
+	for e in graveyard:
+		e.free()
+	graveyard = []
+
+func _exit_tree() -> void:
+	_empty_graveyard()
 
 func reset() -> void:
 	_clear_foes()
@@ -221,13 +236,15 @@ func reset() -> void:
 	player.inv = 1.0
 	player.trail = []
 	player.prey = null
+	trainee = null
+	fx.clear()
+	_empty_graveyard()
 	for e in Level.ENEMIES:
 		if e[0] > checkpoint + 150:
 			_add_foe(e[2], e[0], e[1], 90.0 if e[2] == "upyr" else 60.0)
 	boss = Boss.new()
 	boss.setup_boss(self)
 	foe_layer.add_child(boss)
-	fx.clear()
 	lesson = Level.LESSONS.size() if checkpoint >= Level.IDOL else 0
 	lesson_wait = 0.0
 	got_spark = false
@@ -308,8 +325,7 @@ func skip_training() -> void:
 	lesson = Level.LESSONS.size()
 	for e in foes.duplicate():
 		if e.position.x <= Level.IDOL:
-			foes.erase(e)
-			e.queue_free()
+			_discard(e)
 	player.position = Vector2(Level.IDOL - 30, Level.FLOOR)
 	player.vx = 0.0
 	player.vy = 0.0
@@ -398,8 +414,7 @@ func _kill(e: Node2D) -> void:
 		_clear_foes()
 	else:
 		e.state = "dead"
-		foes.erase(e)
-		e.queue_free()
+		_discard(e)
 		fx.spray(e.position.x, e.position.y - 30, Fx.WOOD, 36, 0, 190)
 		fx.spray(e.position.x, e.position.y - 30, Fx.BLOOD, 24, 0, 190, true)
 		player.fervour = minf(100.0, player.fervour + 12.0)
