@@ -49,8 +49,8 @@ func shot(title: String) -> void:
 	shots[title] = true
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	image.resize(480, 270, Image.INTERPOLATE_BILINEAR)
-	image.save_jpg("user://shot_%s.jpg" % title, 0.72)
+	image.resize(384, 216, Image.INTERPOLATE_LANCZOS)
+	image.save_jpg("user://shot_%s.jpg" % title, 0.65)
 
 func finish(ok: bool, text: String) -> void:
 	report(("PASS: " if ok else "FAIL: ") + text)
@@ -73,6 +73,10 @@ func _physics_process(_dt: float) -> void:
 		stage = now
 		report("%s x=%d hp=%d" % [now, p.position.x, p.hp])
 	if frame > 60 * 400:
+		var around: Array = []
+		for e in game.foes:
+			around.append("%s@%d,%d %s %d" % [e.kind, e.position.x, e.position.y, e.state, e.hp])
+		report("foes %s dir=%d moving=%d holds=%s buffer=%s ground=%s" % [around, p.dir, moving, holds, game.buffer, p.ground])
 		finish(false, "timeout at %s x=%d y=%d state=%s boss=%s %d" % [now, p.position.x, p.position.y, p.state, game.boss.state, game.boss.hp])
 		return
 	match game.mode:
