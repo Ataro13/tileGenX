@@ -34,6 +34,16 @@ jobs:
           errors=$(grep -A3 -E '(SCRIPT |Parse |^)ERROR' run.log | head -40)
           if [ -n "$errors" ]; then echo "::error title=godot errors::$(echo "$errors" | report)"; fi
           [ $code -eq 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error' run.log
+      - name: Ledge screenshot into annotations
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_ledge.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_ledge.%02d::%s\n", NR, $0 }'
+      - name: Cave screenshot into annotations
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_cave.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_cave.%02d::%s\n", NR, $0 }'
       - name: Screenshot into annotations
         if: always()
         run: |
@@ -59,13 +69,3 @@ jobs:
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_owl.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_owl.%02d::%s\n", NR, $0 }'
-      - name: Ledge screenshot into annotations
-        if: always()
-        run: |
-          g=$(ls ~/.local/share/godot/app_userdata/*/shot_ledge.jpg 2>/dev/null) || exit 0
-          base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_ledge.%02d::%s\n", NR, $0 }'
-      - name: Cave screenshot into annotations
-        if: always()
-        run: |
-          g=$(ls ~/.local/share/godot/app_userdata/*/shot_cave.jpg 2>/dev/null) || exit 0
-          base64 -w0 "$g" | fold -w 4000 | head -10 | awk '{ printf "::notice title=shot_cave.%02d::%s\n", NR, $0 }'
