@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Pictures for the training part of level 1 and the talent tree.
 
-    python3 tools/build_training.py           # redraw the pictures
-    python3 tools/build_training.py --scene   # ALSO rewrite training.tscn (loses hand-placed objects!)
+    python3 tools/build_training.py
 
 Needs numpy and Pillow.
 """
@@ -235,57 +234,5 @@ def pictures():
     return art
 
 
-# 4 before the thorns (Roll costs 3), 4 more before the smoke (Light costs 4)
-STARS = [(420, 412), (540, 340), (660, 270), (940, 412),
-         (1270, 412), (1380, 340), (1500, 270), (1830, 360),
-         (2600, 340)]
-ISLETS = [(540, 385), (660, 318), (1380, 385), (1500, 318), (2600, 385)]
-WALLS = [("Колючки", "колючки", "brambles", 1120, 66), ("Дым", "дым", "smoke", 2120, 34)]
-GAP = 62                # room under the brambles: enough for a roll, not for walking
-SIGNS = [360, 1040, 2030, 2790]
-
-
-def write_scene(art):
-    lines = ['[gd_scene load_steps=10 format=3]', ""]
-    for script in ("star", "platform", "obstacle"):
-        lines.append(f'[ext_resource type="Script" path="res://levels/level1/training/{script}.gd" id="s_{script}"]')
-    for name in ("platform", "brambles", "sign", "smoke", "star"):
-        lines.append(f'[ext_resource type="Texture2D" path="res://levels/level1/training/{name}.png" id="{name}"]')
-    lines += ["", '[node name="Обучение" type="Node2D"]']
-
-    def node(name, parent, x, y, texture, offset, extra=()):
-        lines.extend(["", f'[node name="{name}" type="Sprite2D" parent="{parent}"]', f"position = Vector2({x}, {y})",
-                      f'texture = ExtResource("{texture}")', "centered = false",
-                      f"offset = Vector2({offset[0]}, {offset[1]})", *extra])
-
-    def group(name):
-        lines.extend(["", f'[node name="{name}" type="Node2D" parent="."]'])
-
-    def standing(name):
-        return (-(art[name].width // 2), -art[name].height + 4)
-
-    group("Таблички")
-    for i, x in enumerate(SIGNS):
-        node(f"Табличка{i + 1}", "Таблички", x, 450, "sign", standing("sign"))
-    group("Островки")
-    top = top_of(art["platform"])
-    for i, (x, y) in enumerate(ISLETS):
-        node(f"Островок{i + 1}", "Островки", x, y, "platform", (-(art["platform"].width // 2), -top),
-             ['script = ExtResource("s_platform")', "half_width = 62.0"])
-    group("Осколки")
-    for i, (x, y) in enumerate(STARS):
-        node(f"Осколок{i + 1}", "Осколки", x, y, "star", (-12, -12), ['script = ExtResource("s_star")'])
-    group("Преграды")
-    for name, kind, texture, x, half in WALLS:
-        extra = ['script = ExtResource("s_obstacle")', f'kind = "{kind}"', f"half_width = {half}.0"]
-        if kind == "дым":
-            node(name, "Преграды", x, 450, texture, (-48, -art[texture].height + 4), extra + ["hframes = 12"])
-        else:
-            node(name, "Преграды", x, 450, texture, (-(art[texture].width // 2), -art[texture].height - GAP), extra)
-    (OUT / "training.tscn").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 if __name__ == "__main__":
-    pictures_made = pictures()
-    if "--scene" in sys.argv:
-        write_scene(pictures_made)
+    pictures()

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Pictures and scene of the second stretch of level 1: waterfall, cave, vines.
+"""Pictures of wooden platforms, rocks, mushrooms and the vine (vines are for level 2).
 
-    python3 tools/build_world.py           # redraw the pictures
-    python3 tools/build_world.py --scene   # ALSO rewrite world.tscn (loses hand-placed objects!)
+    python3 tools/build_world.py
 
 Needs numpy and Pillow.
 """
@@ -20,7 +19,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "source" / "world"
 OUT = ROOT / "levels" / "level1" / "world"
 INK = (24, 12, 32, 255)
-LENGTH = 6400
 
 
 def cut(name, height=0, width=0, box=None):
@@ -109,8 +107,6 @@ def pictures():
            "mushrooms": cut("mushrooms", height=124, box=(.27, 0, .69, .83))}
     for name, im in art.items():
         im.save(OUT / f"{name}.png")
-    art["sign"] = Image.open(ROOT / "levels" / "level1" / "training" / "sign.png")
-    art["star"] = Image.open(ROOT / "levels" / "level1" / "training" / "star.png")
     return art
 
 
@@ -120,87 +116,5 @@ def top_row(im, extra):
     return int(np.argmax(middle.mean(axis=1) > .8)) + extra
 
 
-# wooden platforms: middle of the top surface (x, y), half width
-WOOD = [(3660, 300, 75), (3870, 262, 75), (4560, 214, 75), (4790, 250, 75), (4990, 300, 75),
-        (5240, 204, 75), (6010, 232, 75), (6190, 300, 75)]
-VINES = [(4505, 214, 210), (5190, 204, 224), (5955, 232, 200)]     # x, top, length
-ROCKS = [("boulder", 3070), ("stump", 3240), ("boulder", 4150), ("stump", 5720), ("boulder", 5830)]
-DECOR = [(3360, 0), (4700, 1), (5420, 0), (6290, 1)]          # mushrooms (x, mirrored)
-STARS = [(3070, 355), (3240, 360), (3660, 255), (3870, 218), (4560, 168), (4790, 205), (5240, 158),
-         (6010, 186), (6190, 255)]
-CHECKPOINTS = [2930, 4230, 5670]
-BLOTS = [3440, 4880, 6110]
-WATERFALL_X, CAVE_X = 4010, 4260
-
-
-def write_scene(art):
-    scripts = {"world": "world", "platform": "../training/platform", "star": "../training/star",
-               "vine": "vine", "checkpoint": "checkpoint", "blot": "../../../enemies/blot"}
-    base = "res://levels/level1/"
-    lines = [f"[gd_scene load_steps={len(scripts) + len(art) + 2} format=3]", ""]
-    for key, path in scripts.items():
-        full = "res://enemies/blot.gd" if key == "blot" else base + (path.replace("../", "") if path.startswith("../") else "world/" + path) + ".gd"
-        lines.append(f'[ext_resource type="Script" path="{full}" id="s_{key}"]')
-    for name in art:
-        folder = "training/" if name in ("sign", "star") else "world/"
-        lines.append(f'[ext_resource type="Texture2D" path="{base}{folder}{name}.png" id="{name}"]')
-    lines.append(f'[ext_resource type="Texture2D" path="{base}objects/ground.png" id="ground"]')
-    lines += ["", '[node name="Мир" type="Node2D"]', 'script = ExtResource("s_world")', f"length = {LENGTH}.0"]
-
-    def node(name, parent, x, y, extra, kind="Sprite2D"):
-        lines.extend(["", f'[node name="{name}" type="{kind}" parent="{parent}"]', f"position = Vector2({x}, {y})", *extra])
-
-    def group(name, extra=()):
-        lines.extend(["", f'[node name="{name}" type="Node2D" parent="."]', *extra])
-
-    def picture(texture, ox, oy, *extra):
-        return [f'texture = ExtResource("{texture}")', "centered = false", f"offset = Vector2({ox}, {oy})", *extra]
-
-    def standing(texture, *extra, frames=1):
-        im = art[texture]
-        return picture(texture, -(im.width // frames // 2), -im.height + 6, *extra)
-
-    group("Задник")
-    node("Пещера", "Задник", CAVE_X, 456, picture("cave", 0, -art["cave"].height))
-    group("Земля")                       # after the cave, so the grass runs through it
-    for i, x in enumerate((4116, 6174)):
-        node(f"Кусок{i + 3}", "Земля", x, 436, picture("ground", 0, 0))
-    group("Вода")
-    node("Водопад", "Вода", WATERFALL_X, 452, standing("waterfall", "hframes = 8", frames=8))
-    group("Декор")
-    for i, (x, mirrored) in enumerate(DECOR):
-        size = (0.55, 0.8, 0.65)[i % 3]
-        node(f"Грибы{i + 1}", "Декор", x, 452,
-             standing("mushrooms", f"scale = Vector2({size}, {size})", *(["flip_h = true"] if mirrored else [])))
-    group("Уступы")
-    for i, (name, x) in enumerate(ROCKS):
-        top = top_row(art[name], 4)
-        y = 450 - art[name].height + 6 + top
-        node(f"{'Валун' if name == 'boulder' else 'Пень'}{i + 1}", "Уступы", x, y,
-             picture(name, -(art[name].width // 2), -top, 'script = ExtResource("s_platform")',
-                     f"half_width = {44.0 if name == 'boulder' else 34.0}", "grab = false"))
-    top = top_row(art["wood"], 6)
-    for i, (x, y, half) in enumerate(WOOD):
-        node(f"Помост{i + 1}", "Уступы", x, y, picture("wood", -(art["wood"].width // 2), -top,
-             'script = ExtResource("s_platform")', f"half_width = {half}.0"))
-    group("Лозы")
-    for i, (x, y, length) in enumerate(VINES):
-        node(f"Лоза{i + 1}", "Лозы", x, y, picture("vine", -(art["vine"].width // 2), -4,
-             'script = ExtResource("s_vine")', f"length = {length}.0", "region_enabled = true",
-             f"region_rect = Rect2(0, 0, {art['vine'].width}, {length + 8})"))
-    group("Фонари")
-    for i, x in enumerate(CHECKPOINTS):
-        node(f"Фонарь{i + 1}", "Фонари", x, 450, standing("sign", 'script = ExtResource("s_checkpoint")'))
-    group("Осколки")
-    for i, (x, y) in enumerate(STARS):
-        node(f"Осколок{i + 1}", "Осколки", x, y, picture("star", -12, -12, 'script = ExtResource("s_star")'))
-    group("Враги")
-    for i, x in enumerate(BLOTS):
-        node(f"Клякса{i + 4}", "Враги", x, 450, ["scale = Vector2(1.5, 1.5)", 'script = ExtResource("s_blot")'], "Node2D")
-    (OUT / "world.tscn").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 if __name__ == "__main__":
-    made = pictures()
-    if "--scene" in sys.argv:
-        write_scene(made)
+    pictures()

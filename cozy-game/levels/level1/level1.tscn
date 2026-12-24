@@ -1,9 +1,7 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=16 format=3]
 
-[ext_resource type="PackedScene" path="res://levels/level1/world/world.tscn" id="world"]
-[ext_resource type="PackedScene" path="res://levels/level1/training/training.tscn" id="training"]
+[ext_resource type="PackedScene" path="res://levels/level1/layout/layout.tscn" id="layout"]
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
-[ext_resource type="Script" path="res://enemies/blot.gd" id="blot"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/sky.png" id="t1"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/mountains.png" id="t2"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/far_house_1.png" id="t3"]
@@ -16,12 +14,11 @@
 [ext_resource type="Texture2D" path="res://levels/level1/objects/island_left.png" id="t10"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/bridge.png" id="t11"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/island_right.png" id="t12"]
-[ext_resource type="Texture2D" path="res://levels/level1/objects/ground.png" id="t13"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/lumi_house.png" id="t14"]
 
 [node name="Level1" type="Node2D"]
 script = ExtResource("script")
-length = 6400.0
+length = 10000.0
 ground_y = 450.0
 
 [node name="Небо" type="Parallax2D" parent="."]
@@ -132,8 +129,20 @@ texture = ExtResource("t10")
 centered = false
 offset = Vector2(-70, -140)
 
+[node name="Остров7" type="Sprite2D" parent="Острова"]
+position = Vector2(3600, 320)
+texture = ExtResource("t10")
+centered = false
+offset = Vector2(-70, -140)
+
 [node name="Остров4" type="Sprite2D" parent="Острова"]
 position = Vector2(1980, 250)
+texture = ExtResource("t12")
+centered = false
+offset = Vector2(-68, -123)
+
+[node name="Остров6" type="Sprite2D" parent="Острова"]
+position = Vector2(3050, 240)
 texture = ExtResource("t12")
 centered = false
 offset = Vector2(-68, -123)
@@ -144,18 +153,6 @@ texture = ExtResource("t10")
 centered = false
 offset = Vector2(-70, -140)
 
-[node name="Земля" type="Node2D" parent="."]
-
-[node name="Кусок1" type="Sprite2D" parent="Земля"]
-position = Vector2(0, 436)
-texture = ExtResource("t13")
-centered = false
-
-[node name="Кусок2" type="Sprite2D" parent="Земля"]
-position = Vector2(2058, 436)
-texture = ExtResource("t13")
-centered = false
-
 [node name="Декорации" type="Node2D" parent="."]
 
 [node name="ДомЛуми" type="Sprite2D" parent="Декорации"]
@@ -164,26 +161,9 @@ texture = ExtResource("t14")
 centered = false
 offset = Vector2(-103, -200)
 
-[node name="Обучение" parent="." instance=ExtResource("training")]
-
-[node name="Мир" parent="." instance=ExtResource("world")]
+[node name="Уровень" parent="." instance=ExtResource("layout")]
 
 [node name="Враги" type="Node2D" parent="."]
-
-[node name="Клякса1" type="Node2D" parent="Враги"]
-position = Vector2(760, 450)
-scale = Vector2(1.5, 1.5)
-script = ExtResource("blot")
-
-[node name="Клякса2" type="Node2D" parent="Враги"]
-position = Vector2(1620, 450)
-scale = Vector2(1.5, 1.5)
-script = ExtResource("blot")
-
-[node name="Клякса3" type="Node2D" parent="Враги"]
-position = Vector2(2450, 450)
-scale = Vector2(1.5, 1.5)
-script = ExtResource("blot")
 
 [node name="Старт" type="Marker2D" parent="."]
 position = Vector2(262, 450)

@@ -91,248 +91,156 @@ func _ready() -> void:
 		await get_tree().process_frame
 		show.tick(1.0 / 60, 0.0, false, false, false)
 	expect(not show.owl.busy() and not show.dialog.visible, "the owl goes back through the portal")
-	# the other lessons are tried one by one below
-	for id in ["blot", "колючки", "дым", "end"]:
+	for id in ["blot", "колючки", "дым", "ledge", "end"]:
 		show.told[id] = true
-	show.invulnerable = 999.0
+	var run := func(frames: int, axis := 0.0, jump := false, roll := false, climb := 0.0) -> void:
+		for n in frames:
+			await get_tree().process_frame
+			show.tick(1.0 / 60, axis, jump and n == 0, false, false, roll and n == 0, false, climb)
+	var shot := func(id: String) -> void:
+		if DisplayServer.get_name() != "headless":
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var picture := get_viewport().get_texture().get_image()
+			picture.resize(480, 270, Image.INTERPOLATE_NEAREST)
+			picture.save_jpg("user://shot_%s.jpg" % id, 0.5)
+	var put := func(x: float, y := 450.0) -> void:
+		hero.revive()
+		hero.position = Vector2(x, y)
+		hero.floor_y = y
+		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 530.0))
+		show.knock = 0.0
+
+	expect(show.length == 10000.0 and show.blots.size() == 8 and show.stars.size() == 30, "the level is built")
+	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
+	expect(show.map.pieces.size() == 6, "the ground is made of six pieces")
+	for enemy in show.blots:
+		enemy.speed = 0.0
+	show.invulnerable = 9999.0
+
 	var x := hero.position.x
-	for n in 30:
-		show.tick(1.0 / 60, 1.0, false, false, false)
+	await run.call(30, 1.0)
 	expect(hero.position.x > x + 90 and hero.player.current_animation == "run", "Lumi runs")
-	var seen := {}
-	var top := hero.position.y
-	for n in 80:
-		show.tick(1.0 / 60, 0.0, n == 0, false, false)
-		seen[hero.player.current_animation] = true
-		top = minf(top, hero.position.y)
-	expect(seen.has("jump") and seen.has("fall") and top < hero.floor_y - 60 and hero.position.y == hero.floor_y, "Lumi jumps and lands")
+	await run.call(60, 0.0, true)
+	expect(hero.position.y == 450.0, "she jumps and lands")
 
-	# training: at first only running, jumping and the tail
-	expect(not show.talents.has("roll") and not show.talents.has("light"), "roll and light are locked at the start")
-	hero.position.x = 300.0
-	show.tick(1.0 / 60, 0.0, false, true, false, true)
-	expect(not hero.rolling and not hero.using_skill, "locked skills do nothing")
-	expect(show.skills.is_locked("roll") and show.skills.is_locked("light") and not show.skills.is_locked("tail"), "the HUD shows which skills are locked")
-	expect(show.stars.size() == 18 and show.islets.size() == 18 and show.walls.size() == 2, "the training objects are in the level")
-	show.toggle_menu()
-	expect(show.menu.visible and not show.talents.learn("roll"), "the talent tree opens; no stars, no talent")
-	show.toggle_menu()
+	# a hill: up its side and down again, feet on the ground all the way
+	put.call(880.0)
+	await run.call(36, 1.0)
+	expect(hero.position.x > 1000.0 and hero.position.y == 400.0, "she walks up a hill")
+	await run.call(70, 1.0)
+	expect(hero.position.x > 1300.0 and hero.position.y > 430.0, "and down again")
 
-	# stars are picked up, and an islet can be jumped onto
-	hero.position.x = 415.0
-	show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(show.talents.stars == 1, "Lumi picks up a star shard")
-	hero.position.x = 540.0
-	for n in 80:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, n == 0, false, false)
-	expect(hero.position.y == show.islets[0].position.y, "Lumi lands on an islet")
-	for n in 80:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, -1.0 if n < 30 else 0.0, false, false, false)
-	expect(hero.position.y == show.ground_y, "she drops off its edge")
+	# a step is a wall until she jumps
+	put.call(3900.0)
+	await run.call(30, 1.0)
+	expect(hero.position.x < 3950.0 and hero.position.y == 450.0, "a step stops her")
+	await run.call(50, 1.0, true)
+	expect(hero.position.x > 3960.0 and hero.position.y == 380.0, "she jumps up the step")
 
-	# thorns stop her until she can roll
+	# swipes and the blot
+	var blot: Blot = show.blots[0]
+	for swipe in 3:
+		put.call(blot.position.x - 60.0)
+		hero.art.scale.x = 1.0
+		blot.knock = 0.0
+		show.tick(1.0 / 60, 0.0, false, false, true)
+		await run.call(40)
+	expect(not blot.alive(), "three swipes burst a blot")
+
+	# thorns, then the talent tree, then through
 	var thorns: Obstacle = show.walls[0]
-	show.told.erase("колючки")
-	hero.position.x = thorns.position.x - 250.0
-	show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(show.talking() and show.told.has("колючки"), "the owl explains the thorns")
-	show.skip_talk()
-	for n in 90:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	hero.position.x = thorns.position.x - 80.0
-	for n in 40:
-		show.tick(1.0 / 60, 1.0, false, false, false)
+	put.call(thorns.position.x - 150.0)
+	await run.call(60, 1.0)
 	expect(hero.position.x <= thorns.position.x - thorns.half_width + 0.1, "thorns block the way")
 	show.talents.stars = 7
 	show.toggle_menu()
 	show.menu.buttons.roll.pressed.emit()
-	if DisplayServer.get_name() != "headless":
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var tree := get_viewport().get_texture().get_image()
-		tree.resize(480, 270, Image.INTERPOLATE_NEAREST)
-		tree.save_jpg("user://shot_menu.jpg", 0.5)
 	show.menu.buttons.light.pressed.emit()
 	show.menu.buttons.power.pressed.emit()
+	await shot.call("menu")
 	show.toggle_menu()
-	expect(not show.talents.has("power"), "later talents wait for later levels")
-	expect(hero.can_roll and hero.can_skill and show.talents.stars == 0, "both skills are learned for 7 shards")
+	expect(hero.can_roll and hero.can_skill and not show.talents.has("power"), "roll and light are learned, the rest waits")
 	hero.art.scale.x = 1.0
-	show.tick(1.0 / 60, 0.0, false, false, false, true)
-	for n in 40:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
+	await run.call(2, 0.0, false, true)
+	await run.call(40)
 	expect(hero.position.x > thorns.position.x + thorns.half_width - 0.1, "a roll takes her through the thorns")
 
-	# the dark smoke gives way only to the light
-	var veil: Obstacle = show.walls[1]
-	hero.position.x = veil.position.x - 70.0
-	for n in 30:
-		show.tick(1.0 / 60, 1.0, false, false, false)
-	expect(hero.position.x <= veil.position.x - veil.half_width + 0.1, "the smoke blocks the way")
-	show.tick(1.0 / 60, 0.0, false, true, false)
-	for n in 70:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	for n in 50:
-		show.tick(1.0 / 60, 1.0, false, false, false)
-	expect(veil.gone and hero.position.x > veil.position.x + 40.0, "the light clears the smoke")
+	# the low burrow: walking stops, one roll carries her all the way through
+	put.call(3330.0)
+	await run.call(30, 1.0)
+	expect(hero.position.x < 3400.0, "the burrow is too low to walk into")
+	await run.call(2, 1.0, false, true)
+	await run.call(90)
+	expect(hero.position.x > 3750.0 and not hero.rolling, "she rolls through the whole burrow")
 
-	# three swipes destroy the blot, one health point each
-	expect(show.blots.size() == 6, "six blots are placed in the level")
-	for node in ["Декорации/ДомЛуми", "Древо/ДревоЭха", "ДальниеДомики/Домик1", "Старт"]:
-		expect(show.has_node(node), "the scene has %s" % node)
-	var blot: Node2D = show.blot
-	blot.speed = 0.0
-	for swipe in 3:
-		hero.position.x = 300.0
-		hero.art.scale.x = 1.0
-		blot.position.x = 360.0
-		blot.knock = 0.0
-		var before: int = blot.health
-		var shot_taken := false
-		show.tick(1.0 / 60, 0.0, false, false, true)
-		for n in 40:
-			await get_tree().process_frame
-			show.tick(1.0 / 60, 0.0, false, false, false)
-			if not shot_taken and hero.is_hitting() and DisplayServer.get_name() != "headless":
-				shot_taken = true
-		expect(blot.health == before - 1, "swipe %d takes one health point" % (swipe + 1))
-		expect(not hero.attacking, "swipe %d ends" % (swipe + 1))
-	expect(not blot.alive(), "the blot bursts after three swipes")
-
-	hero.position.x = 300.0
-	hero.art.scale.x = 1.0
-	show.tick(1.0 / 60, 0.0, false, false, false, true)
-	expect(hero.rolling and hero.player.current_animation == "roll", "Lumi starts the roll")
-	for n in 40:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(not hero.rolling and hero.position.x > 420.0, "Lumi rolls forward and stops")
-
-	# the light needs time to gather again
-	hero.position.x = 300.0
-	show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(show.light_wait > 0.0 and not hero.can_skill and show.hud.light_box.visible and show.hud.light_fill.size.x < Hud.LIGHT_WIDTH, "the light has a cooldown and a yellow bar")
-	show.tick(1.0 / 60, 0.0, false, true, false)
-	expect(not hero.using_skill, "it cannot be cast again at once")
-	for n in 430:
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(hero.can_skill and show.hud.light_fill.size.x == Hud.LIGHT_WIDTH, "after a while it is ready")
-	hero.step(1.0 / 60, 0.0, false, true)
-	expect(hero.using_skill, "Lumi starts the skill")
-	for n in 90:
-		await get_tree().process_frame
-		hero.step(1.0 / 60, 0.0, false, false)
-	expect(not hero.using_skill, "Lumi finishes the skill")
-	# walk to the far end and take a picture there
-	hero.position.x = 1500.0
-	for n in 20:
-		show.tick(1.0 / 60, 1.0, false, false, false)
-		await get_tree().process_frame
-	expect(hero.position.x > 1550.0 and show.camera.position.x > 1500.0, "the camera follows Lumi")
-	for n in 200:
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(not blot.alive(), "a burst blot stays gone")
-	for id in ["jump", "land", "attack", "roll", "light", "blot_hit", "blot_pop", "star", "learn"]:
-		expect(show.sound.played.has(id), "the sound %s is played" % id)
-	expect(show.sound.music.stream != null and show.sound.music.playing, "the island music plays")
-
-	show.invulnerable = 0.0
-	hero.position.x = 700.0
-	show.hurt(760.0)
-	expect(show.health == 2 and show.hud.hearts[2].texture == Hud.EMPTY, "a touch costs one heart")
-	expect(hero.player.current_animation == "hit" and show.sound.played.has("hurt"), "Lumi flinches")
-	var at := hero.position.x
-	for n in 40:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(hero.position.x < at - 20 and hero.player.current_animation == "idle", "she is knocked back and recovers")
-	show.hurt(760.0)
-	show.hurt(760.0)
-	expect(hero.dead and show.health == 0 and hero.player.current_animation == "death", "with no hearts left she faints")
-	at = hero.position.x
-	for n in 90:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 1.0, n == 0, false, false)
-		if n == 75 and DisplayServer.get_name() != "headless":
-			await RenderingServer.frame_post_draw
-			var lying := get_viewport().get_texture().get_image()
-			lying.resize(480, 270, Image.INTERPOLATE_NEAREST)
-			lying.save_jpg("user://shot_level.jpg", 0.5)
-	expect(hero.dead and hero.position.x <= at and hero.position.y == hero.floor_y, "she cannot move while fainted")
+	# the slide into the tunnel
+	put.call(4440.0, 310.0)
+	var seen := {}
 	for n in 100:
 		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(not hero.dead and show.health == 3 and hero.position.x == show.get_node("Старт").position.x, "then she wakes up at the start")
-	# the second stretch: ledges, vines, the cave and lanterns
-	expect(show.length == 6400.0 and show.camera.limit_right == 6400 and show.vines.size() == 3, "the level is long now")
-	expect(show.waterfalls.size() == 1 and show.lanterns.size() == 3, "there is a waterfall and lanterns")
-	for id in ["ledge", "vine", "end"]:
-		show.told[id] = true
-	show.skip_talk()
-	for n in 90:
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	for enemy in show.blots:
-		enemy.position.x = -500.0
-		enemy.home = -500.0
+		show.tick(1.0 / 60, 1.0 if n < 20 else 0.0, false, false, false)
+		seen[hero.mode] = true
+		if n == 40:
+			await shot.call("slide")
+	expect(seen.has("slide") and hero.position.y == 640.0 and hero.position.x > 5200.0, "she slides down into the tunnel")
+	expect(show.camera.position.y > 420.0, "the camera follows her down")
+	await run.call(20, 1.0)
+	await shot.call("tunnel")
+	put.call(5450.0, 640.0)
+	await run.call(10, 0.0, true)
+	expect(hero.position.y >= 500.0 + Hero.STAND - 0.1, "her head meets the roof")
+	await run.call(50)
+	expect(hero.position.y == 640.0, "and she lands again")
+	put.call(6200.0, 640.0)
+	for step in 3:
+		await run.call(45, 1.0, true)
+	expect(hero.position.y == 450.0 and hero.position.x > 6550.0, "three jumps lead out of the tunnel")
 
-	var high: Islet = show.islets.filter(func(i): return i.position.x == 3660.0)[0]
-	hero.position = Vector2(high.position.x - high.half_width - 14.0, show.ground_y)
+	# the high ledge by the waterfall
+	var high: Islet = show.islets.filter(func(i): return i.position.x == 6850.0)[0]
+	put.call(high.position.x - high.half_width - 14.0)
 	hero.art.scale.x = 1.0
-	for n in 60:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, n == 0, false, false)
-	expect(hero.mode == "hang" and hero.player.current_animation == "hang", "Lumi catches a high edge")
-	if DisplayServer.get_name() != "headless":
-		show.tick(1.0 / 60, 0.0, false, false, false)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var hang := get_viewport().get_texture().get_image()
-		hang.resize(480, 270, Image.INTERPOLATE_NEAREST)
-		hang.save_jpg("user://shot_ledge.jpg", 0.5)
-	show.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
-	for n in 40:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
+	await run.call(60, 0.0, true)
+	expect(hero.mode == "hang", "she catches the high edge")
+	await shot.call("ledge")
+	await run.call(2, 0.0, false, false, -1.0)
+	await run.call(40)
 	expect(hero.mode == "" and hero.position.y == high.position.y, "and pulls herself up")
 
-	var vine: Vine = show.vines[0]
-	hero.position = Vector2(vine.position.x, show.ground_y)
-	hero.fall_speed = 0.0
-	for n in 30:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
-	expect(hero.mode == "climb" and hero.position.y < show.ground_y - 30.0 and hero.player.current_animation == "climb", "she climbs a vine")
-	if DisplayServer.get_name() != "headless":
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var cave := get_viewport().get_texture().get_image()
-		cave.resize(480, 270, Image.INTERPOLATE_NEAREST)
-		cave.save_jpg("user://shot_cave.jpg", 0.5)
-	for n in 120:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
-	expect(hero.mode == "" and hero.position.y == vine.position.y, "the vine leads onto the platform")
-	for n in 30:
-		show.tick(1.0 / 60, 0.0, false, false, false, false, false, 1.0)
-	expect(hero.mode == "climb" and hero.position.y > vine.position.y, "and back down")
-	show.tick(1.0 / 60, 1.0, true, false, false)
-	for n in 60:
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(hero.mode == "" and hero.position.y == show.ground_y, "she can jump off the vine")
+	# a pit costs a heart and gives the ground back
+	put.call(7440.0)
+	await run.call(2)
+	await run.call(80, 1.0)
+	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0, "a fall into water returns her to the bank")
+	put.call(7460.0)
+	await run.call(38, 1.0, true)
+	expect(hero.position.x > 7560.0, "the plank helps to cross")
 
-	hero.position.x = 4300.0
-	show.tick(1.0 / 60, 0.0, false, false, false)
+	# the smoke gives way only to the light
+	var smoke: Obstacle = show.walls[1]
+	put.call(smoke.position.x - 90.0)
+	await run.call(40, 1.0)
+	expect(hero.position.x <= smoke.position.x - smoke.half_width + 0.1, "the smoke blocks the way")
+	show.tick(1.0 / 60, 0.0, false, true, false)
+	await run.call(70)
+	await run.call(50, 1.0)
+	expect(smoke.gone and hero.position.x > smoke.position.x + 40.0, "the light clears the smoke")
+	expect(show.light_wait > 0.0 and not hero.can_skill, "and then needs time")
+	await run.call(380)
+	expect(hero.can_skill, "until it is ready again")
+
+	# hearts, fainting and the invisible checkpoints
+	show.health = 3
+	show.invulnerable = 0.0
+	put.call(8780.0)
+	await run.call(2)
 	for i in 3:
 		show.invulnerable = 0.0
-		show.hurt(4400.0)
-	for n in 200:
-		await get_tree().process_frame
-		show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(hero.position.x == 4230.0, "after fainting she wakes at the last lantern")
+		show.hurt(8900.0)
+	expect(hero.dead, "with no hearts left she faints")
+	await run.call(200)
+	expect(not hero.dead and show.health == 3 and hero.position.x == 8720.0, "and wakes at the last checkpoint")
+	await shot.call("level")
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

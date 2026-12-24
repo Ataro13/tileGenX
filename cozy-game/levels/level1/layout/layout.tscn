@@ -1,0 +1,736 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
+[ext_resource type="Script" path="res://levels/level1/layout/ground.gd" id="s_ground"]
+[ext_resource type="Script" path="res://levels/level1/training/platform.gd" id="s_platform"]
+[ext_resource type="Script" path="res://levels/level1/training/star.gd" id="s_star"]
+[ext_resource type="Script" path="res://levels/level1/training/obstacle.gd" id="s_obstacle"]
+[ext_resource type="Script" path="res://levels/level1/world/checkpoint.gd" id="s_checkpoint"]
+[ext_resource type="Script" path="res://enemies/blot.gd" id="s_blot"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/falls.png" id="falls"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/tree.png" id="tree"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/bush.png" id="bush"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/ruin.png" id="ruin"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/tunnel.png" id="tunnel"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/deep.png" id="deep"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/pit.png" id="pit"]
+[ext_resource type="Texture2D" path="res://levels/level1/training/platform.png" id="platform"]
+[ext_resource type="Texture2D" path="res://levels/level1/training/sign.png" id="sign"]
+[ext_resource type="Texture2D" path="res://levels/level1/training/star.png" id="star"]
+[ext_resource type="Texture2D" path="res://levels/level1/training/brambles.png" id="brambles"]
+[ext_resource type="Texture2D" path="res://levels/level1/training/smoke.png" id="smoke"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/wood.png" id="wood"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/boulder.png" id="boulder"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/stump.png" id="stump"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/mushrooms.png" id="mushrooms"]
+
+[node name="Уровень" type="Node2D"]
+script = ExtResource("s_layout")
+length = 10000.0
+
+[node name="Задник" type="Node2D" parent="."]
+
+[node name="Глубина" type="Sprite2D" parent="Задник"]
+position = Vector2(-40, 520)
+texture = ExtResource("deep")
+centered = false
+offset = Vector2(0, 0)
+scale = Vector2(630.0, 1)
+
+[node name="Тоннель" type="Sprite2D" parent="Задник"]
+position = Vector2(4860, 360)
+texture = ExtResource("tunnel")
+centered = false
+offset = Vector2(0, 0)
+
+[node name="Водопад" type="Sprite2D" parent="Задник"]
+position = Vector2(7080, 486)
+texture = ExtResource("falls")
+centered = false
+offset = Vector2(-420, -411)
+hframes = 8
+
+[node name="Яма1" type="Sprite2D" parent="Задник"]
+position = Vector2(2450, 500)
+texture = ExtResource("pit")
+centered = false
+offset = Vector2(0, 0)
+hframes = 4
+scale = Vector2(0.8125, 1)
+
+[node name="Яма2" type="Sprite2D" parent="Задник"]
+position = Vector2(7500, 500)
+texture = ExtResource("pit")
+centered = false
+offset = Vector2(0, 0)
+hframes = 4
+scale = Vector2(1.25, 1)
+
+[node name="Яма3" type="Sprite2D" parent="Задник"]
+position = Vector2(8550, 500)
+texture = ExtResource("pit")
+centered = false
+offset = Vector2(0, 0)
+hframes = 4
+scale = Vector2(0.875, 1)
+
+[node name="Декор" type="Node2D" parent="."]
+
+[node name="tree_1" type="Sprite2D" parent="Декор"]
+position = Vector2(640, 450)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(1.0, 1.0)
+
+[node name="bush_2" type="Sprite2D" parent="Декор"]
+position = Vector2(900, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.7, 0.7)
+
+[node name="mushrooms_3" type="Sprite2D" parent="Декор"]
+position = Vector2(1330, 450)
+texture = ExtResource("mushrooms")
+centered = false
+offset = Vector2(-56, -116)
+scale = Vector2(0.6, 0.6)
+
+[node name="bush_4" type="Sprite2D" parent="Декор"]
+position = Vector2(1700, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(1.0, 1.0)
+flip_h = true
+
+[node name="ruin_5" type="Sprite2D" parent="Декор"]
+position = Vector2(2130, 450)
+texture = ExtResource("ruin")
+centered = false
+offset = Vector2(-114, -182)
+scale = Vector2(1.0, 1.0)
+
+[node name="tree_6" type="Sprite2D" parent="Декор"]
+position = Vector2(2400, 450)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(0.8, 0.8)
+flip_h = true
+
+[node name="bush_7" type="Sprite2D" parent="Декор"]
+position = Vector2(2660, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.8, 0.8)
+
+[node name="tree_8" type="Sprite2D" parent="Декор"]
+position = Vector2(2980, 450)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(1.0, 1.0)
+
+[node name="mushrooms_9" type="Sprite2D" parent="Декор"]
+position = Vector2(3830, 450)
+texture = ExtResource("mushrooms")
+centered = false
+offset = Vector2(-56, -116)
+scale = Vector2(0.6, 0.6)
+flip_h = true
+
+[node name="tree_10" type="Sprite2D" parent="Декор"]
+position = Vector2(4300, 310)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(0.9, 0.9)
+
+[node name="bush_11" type="Sprite2D" parent="Декор"]
+position = Vector2(4130, 310)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.6, 0.6)
+
+[node name="mushrooms_12" type="Sprite2D" parent="Декор"]
+position = Vector2(5250, 640)
+texture = ExtResource("mushrooms")
+centered = false
+offset = Vector2(-56, -116)
+scale = Vector2(0.7, 0.7)
+
+[node name="mushrooms_13" type="Sprite2D" parent="Декор"]
+position = Vector2(5820, 640)
+texture = ExtResource("mushrooms")
+centered = false
+offset = Vector2(-56, -116)
+scale = Vector2(0.55, 0.55)
+flip_h = true
+
+[node name="bush_14" type="Sprite2D" parent="Декор"]
+position = Vector2(6150, 640)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.6, 0.6)
+
+[node name="tree_15" type="Sprite2D" parent="Декор"]
+position = Vector2(6650, 450)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(1.0, 1.0)
+
+[node name="bush_16" type="Sprite2D" parent="Декор"]
+position = Vector2(7420, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.7, 0.7)
+flip_h = true
+
+[node name="ruin_17" type="Sprite2D" parent="Декор"]
+position = Vector2(7780, 450)
+texture = ExtResource("ruin")
+centered = false
+offset = Vector2(-114, -182)
+scale = Vector2(0.9, 0.9)
+flip_h = true
+
+[node name="mushrooms_18" type="Sprite2D" parent="Декор"]
+position = Vector2(8120, 450)
+texture = ExtResource("mushrooms")
+centered = false
+offset = Vector2(-56, -116)
+scale = Vector2(0.6, 0.6)
+
+[node name="tree_19" type="Sprite2D" parent="Декор"]
+position = Vector2(8450, 450)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(0.8, 0.8)
+flip_h = true
+
+[node name="bush_20" type="Sprite2D" parent="Декор"]
+position = Vector2(8800, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.8, 0.8)
+
+[node name="tree_21" type="Sprite2D" parent="Декор"]
+position = Vector2(9320, 310)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(0.9, 0.9)
+flip_h = true
+
+[node name="tree_22" type="Sprite2D" parent="Декор"]
+position = Vector2(5250, 112)
+texture = ExtResource("tree")
+centered = false
+offset = Vector2(-62, -162)
+scale = Vector2(0.8, 0.8)
+
+[node name="bush_23" type="Sprite2D" parent="Декор"]
+position = Vector2(5560, 140)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.7, 0.7)
+
+[node name="bush_24" type="Sprite2D" parent="Декор"]
+position = Vector2(3580, 156)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.6, 0.6)
+flip_h = true
+
+[node name="ruin_25" type="Sprite2D" parent="Декор"]
+position = Vector2(9880, 450)
+texture = ExtResource("ruin")
+centered = false
+offset = Vector2(-114, -182)
+scale = Vector2(1.15, 1.15)
+
+[node name="bush_26" type="Sprite2D" parent="Декор"]
+position = Vector2(9780, 450)
+texture = ExtResource("bush")
+centered = false
+offset = Vector2(-65, -48)
+scale = Vector2(0.7, 0.7)
+
+[node name="Табличка1" type="Sprite2D" parent="Декор"]
+position = Vector2(380, 450)
+texture = ExtResource("sign")
+centered = false
+offset = Vector2(-25, -72)
+
+[node name="Табличка2" type="Sprite2D" parent="Декор"]
+position = Vector2(9690, 450)
+texture = ExtResource("sign")
+centered = false
+offset = Vector2(-25, -72)
+
+[node name="Земля" type="Node2D" parent="."]
+
+[node name="Дом" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(-40, 450, 900, 450, 1000, 400, 1220, 400, 1320, 450, 2450, 450, 2450, 800, -40, 800)
+
+[node name="Холмы_и_тоннель" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(2580, 450, 3950, 450, 3950, 380, 4100, 380, 4100, 310, 4500, 310, 5150, 640, 6250, 640, 6250, 570, 6400, 570, 6400, 505, 6550, 505, 6550, 450, 7500, 450, 7500, 800, 2580, 800)
+slide = true
+
+[node name="Низкий_лаз" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(3400, 250, 3450, 190, 3520, 150, 3640, 160, 3710, 200, 3750, 260, 3750, 386, 3400, 386)
+
+[node name="Свод_тоннеля" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(4860, 260, 4930, 190, 5050, 140, 5250, 110, 5420, 140, 5700, 140, 5850, 180, 6000, 170, 6100, 220, 6150, 300, 6150, 500, 5080, 500, 4860, 380)
+
+[node name="Дым" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(7700, 450, 8550, 450, 8550, 800, 7700, 800)
+
+[node name="Финал" type="Polygon2D" parent="Земля"]
+script = ExtResource("s_ground")
+polygon = PackedVector2Array(8690, 450, 8900, 450, 8900, 380, 9050, 380, 9050, 310, 9350, 310, 9750, 450, 10040, 450, 10040, 800, 8690, 800)
+slide = true
+
+[node name="Уступы" type="Node2D" parent="."]
+
+[node name="boulder_1" type="Sprite2D" parent="Уступы"]
+position = Vector2(760, 400)
+texture = ExtResource("boulder")
+centered = false
+offset = Vector2(-58, -8)
+script = ExtResource("s_platform")
+half_width = 44.0
+grab = false
+
+[node name="platform_2" type="Sprite2D" parent="Уступы"]
+position = Vector2(1450, 385)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="platform_3" type="Sprite2D" parent="Уступы"]
+position = Vector2(1590, 318)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="stump_4" type="Sprite2D" parent="Уступы"]
+position = Vector2(2080, 405)
+texture = ExtResource("stump")
+centered = false
+offset = Vector2(-56, -4)
+script = ExtResource("s_platform")
+half_width = 34.0
+grab = false
+
+[node name="platform_5" type="Sprite2D" parent="Уступы"]
+position = Vector2(2230, 372)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="boulder_6" type="Sprite2D" parent="Уступы"]
+position = Vector2(2800, 400)
+texture = ExtResource("boulder")
+centered = false
+offset = Vector2(-58, -8)
+script = ExtResource("s_platform")
+half_width = 44.0
+grab = false
+
+[node name="platform_7" type="Sprite2D" parent="Уступы"]
+position = Vector2(4200, 240)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="platform_8" type="Sprite2D" parent="Уступы"]
+position = Vector2(4380, 214)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="wood_9" type="Sprite2D" parent="Уступы"]
+position = Vector2(6850, 300)
+texture = ExtResource("wood")
+centered = false
+offset = Vector2(-85, -7)
+script = ExtResource("s_platform")
+half_width = 75.0
+
+[node name="wood_10" type="Sprite2D" parent="Уступы"]
+position = Vector2(7080, 262)
+texture = ExtResource("wood")
+centered = false
+offset = Vector2(-85, -7)
+script = ExtResource("s_platform")
+half_width = 75.0
+
+[node name="wood_11" type="Sprite2D" parent="Уступы"]
+position = Vector2(7310, 300)
+texture = ExtResource("wood")
+centered = false
+offset = Vector2(-85, -7)
+script = ExtResource("s_platform")
+half_width = 75.0
+
+[node name="wood_12" type="Sprite2D" parent="Уступы"]
+position = Vector2(7600, 414)
+texture = ExtResource("wood")
+centered = false
+offset = Vector2(-85, -7)
+script = ExtResource("s_platform")
+half_width = 46.0
+grab = false
+
+[node name="platform_13" type="Sprite2D" parent="Уступы"]
+position = Vector2(7900, 385)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="platform_14" type="Sprite2D" parent="Уступы"]
+position = Vector2(8050, 320)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 62.0
+grab = false
+
+[node name="platform_15" type="Sprite2D" parent="Уступы"]
+position = Vector2(8620, 404)
+texture = ExtResource("platform")
+centered = false
+offset = Vector2(-68, -5)
+script = ExtResource("s_platform")
+half_width = 40.0
+grab = false
+
+[node name="Преграды" type="Node2D" parent="."]
+
+[node name="Колючки" type="Sprite2D" parent="Преграды"]
+position = Vector2(3150, 450)
+texture = ExtResource("brambles")
+centered = false
+offset = Vector2(-75, -187)
+script = ExtResource("s_obstacle")
+kind = "колючки"
+half_width = 66.0
+
+[node name="Дым" type="Sprite2D" parent="Преграды"]
+position = Vector2(8260, 450)
+texture = ExtResource("smoke")
+centered = false
+offset = Vector2(-48, -212)
+hframes = 12
+script = ExtResource("s_obstacle")
+kind = "дым"
+half_width = 34.0
+
+[node name="Осколки" type="Node2D" parent="."]
+
+[node name="Осколок1" type="Sprite2D" parent="Осколки"]
+position = Vector2(540, 410)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок2" type="Sprite2D" parent="Осколки"]
+position = Vector2(760, 350)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок3" type="Sprite2D" parent="Осколки"]
+position = Vector2(1060, 360)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок4" type="Sprite2D" parent="Осколки"]
+position = Vector2(1160, 360)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок5" type="Sprite2D" parent="Осколки"]
+position = Vector2(1450, 345)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок6" type="Sprite2D" parent="Осколки"]
+position = Vector2(1590, 275)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок7" type="Sprite2D" parent="Осколки"]
+position = Vector2(2230, 330)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок8" type="Sprite2D" parent="Осколки"]
+position = Vector2(2515, 350)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок9" type="Sprite2D" parent="Осколки"]
+position = Vector2(2800, 350)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок10" type="Sprite2D" parent="Осколки"]
+position = Vector2(3300, 410)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок11" type="Sprite2D" parent="Осколки"]
+position = Vector2(3575, 420)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок12" type="Sprite2D" parent="Осколки"]
+position = Vector2(4025, 335)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок13" type="Sprite2D" parent="Осколки"]
+position = Vector2(4200, 195)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок14" type="Sprite2D" parent="Осколки"]
+position = Vector2(4380, 170)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок15" type="Sprite2D" parent="Осколки"]
+position = Vector2(4700, 370)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок16" type="Sprite2D" parent="Осколки"]
+position = Vector2(4950, 500)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок17" type="Sprite2D" parent="Осколки"]
+position = Vector2(5400, 600)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок18" type="Sprite2D" parent="Осколки"]
+position = Vector2(5550, 600)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок19" type="Sprite2D" parent="Осколки"]
+position = Vector2(5900, 600)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок20" type="Sprite2D" parent="Осколки"]
+position = Vector2(6320, 525)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок21" type="Sprite2D" parent="Осколки"]
+position = Vector2(6850, 255)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок22" type="Sprite2D" parent="Осколки"]
+position = Vector2(7080, 218)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок23" type="Sprite2D" parent="Осколки"]
+position = Vector2(7310, 255)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок24" type="Sprite2D" parent="Осколки"]
+position = Vector2(7600, 360)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок25" type="Sprite2D" parent="Осколки"]
+position = Vector2(8050, 275)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок26" type="Sprite2D" parent="Осколки"]
+position = Vector2(8420, 410)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок27" type="Sprite2D" parent="Осколки"]
+position = Vector2(8620, 350)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок28" type="Sprite2D" parent="Осколки"]
+position = Vector2(9200, 265)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Осколок29" type="Sprite2D" parent="Осколки"]
+position = Vector2(9550, 340)
+texture = ExtResource("star")
+centered = false
+offset = Vector2(-12, -12)
+script = ExtResource("s_star")
+
+[node name="Чекпоинты" type="Node2D" parent="."]
+
+[node name="Точка1" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(2640, 450)
+script = ExtResource("s_checkpoint")
+
+[node name="Точка2" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(3860, 450)
+script = ExtResource("s_checkpoint")
+
+[node name="Точка3" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(5250, 640)
+script = ExtResource("s_checkpoint")
+
+[node name="Точка4" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(6620, 450)
+script = ExtResource("s_checkpoint")
+
+[node name="Точка5" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(7760, 450)
+script = ExtResource("s_checkpoint")
+
+[node name="Точка6" type="Sprite2D" parent="Чекпоинты"]
+position = Vector2(8720, 450)
+script = ExtResource("s_checkpoint")
+
+[node name="Враги" type="Node2D" parent="."]
+
+[node name="Клякса1" type="Node2D" parent="Враги"]
+position = Vector2(1900, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса2" type="Node2D" parent="Враги"]
+position = Vector2(2340, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса3" type="Node2D" parent="Враги"]
+position = Vector2(3865, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса4" type="Node2D" parent="Враги"]
+position = Vector2(5700, 640)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса5" type="Node2D" parent="Враги"]
+position = Vector2(7300, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса6" type="Node2D" parent="Враги"]
+position = Vector2(7950, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса7" type="Node2D" parent="Враги"]
+position = Vector2(8450, 450)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")
+
+[node name="Клякса8" type="Node2D" parent="Враги"]
+position = Vector2(9180, 310)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("s_blot")

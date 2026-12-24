@@ -4,9 +4,9 @@
 extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
-const TRAINING := preload("res://levels/level1/training/training.tscn")
-const WORLD := preload("res://levels/level1/world/world.tscn")
+const LAYOUT := preload("res://levels/level1/layout/layout.tscn")
 const LIGHT_COOLDOWN := 7.0
+const BOTTOM := 800
 
 @export var length := 2880.0        # how far Lumi can walk
 @export var ground_y := 450.0       # where her feet stand
@@ -44,11 +44,14 @@ var light_wait := 0.0            # seconds until the light can be cast again
 var vines: Array[Vine] = []
 var waterfalls: Array[Sprite2D] = []
 var lanterns: Array[Checkpoint] = []
-var wake_x := 0.0                # where Lumi wakes up after fainting
+var wake := Vector2.ZERO         # where Lumi wakes up after fainting
+var map := LevelMap.new()
+var safe := Vector2.ZERO         # last firm ground, for climbing back out of a pit
+var pits: Array[Sprite2D] = []
 var light_id := 0                # negative, so a burst never looks like a tail swipe
 
 func _ready() -> void:
-	_add_training()
+	_add_layout()
 	hero.floor_y = ground_y
 	hero.max_x = length - 60.0
 	whale = get_node_or_null("Китенок/Кит")
@@ -68,18 +71,20 @@ func _ready() -> void:
 	hero.did.connect(_on_hero)
 	hero.islets = islets
 	hero.vines = vines
-	wake_x = hero.position.x
+	hero.map = map
+	wake = hero.position
+	safe = hero.position
 	_apply_talents()
 	camera.position = Vector2(480, 270)
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = int(length)
-	camera.limit_bottom = 540
+	camera.limit_bottom = BOTTOM
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
 	help.position = Vector2(528, 514)
-	help.text = "A/D — бег · W/S — лазать · Пробел — прыжок · M — звук"
+	help.text = "A/D — бег · Пробел — прыжок · W/S — уступы · M — звук"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
@@ -98,36 +103,34 @@ func _ready() -> void:
 		Engine.remove_meta("from_intro")
 		fade.color.a = 1.0
 
-# The stars, islets and walls live in training/training.tscn. A level1.tscn that
-# was saved before they appeared gets them added here.
-func _add_training() -> void:
-	if not has_node("Обучение"):
-		var training := TRAINING.instantiate()
-		training.name = "Обучение"
-		add_child(training)
-		move_child(training, get_node("Враги").get_index())
-	if not has_node("Мир"):
-		var world := WORLD.instantiate()
-		world.name = "Мир"
-		add_child(world)
-		move_child(world, get_node("Враги").get_index())
-	length = maxf(length, get_node("Мир").length)
-	for part in ["Обучение", "Мир"]:
-		for node in get_node(part).find_children("*", "", true, false):
-			if node is StarShard:
-				stars.append(node)
-			elif node is Islet:
-				islets.append(node)
-			elif node is Obstacle:
-				walls.append(node)
-			elif node is Vine:
-				vines.append(node)
-			elif node is Checkpoint:
-				lanterns.append(node)
-			elif node is Blot:
-				node.limit_x = length - 30.0
-				blots.append(node)
-			elif node is Sprite2D and node.hframes > 1:
+# The ground and everything on it lives in layout/layout.tscn.
+func _add_layout() -> void:
+	if not has_node("Уровень"):
+		var layout := LAYOUT.instantiate()
+		layout.name = "Уровень"
+		add_child(layout)
+		move_child(layout, get_node("Враги").get_index())
+	length = maxf(length, get_node("Уровень").length)
+	for node in get_node("Уровень").find_children("*", "", true, false):
+		if node is Ground:
+			map.add(node)
+		elif node is StarShard:
+			stars.append(node)
+		elif node is Islet:
+			islets.append(node)
+		elif node is Obstacle:
+			walls.append(node)
+		elif node is Vine:
+			vines.append(node)
+		elif node is Checkpoint:
+			lanterns.append(node)
+		elif node is Blot:
+			node.limit_x = length - 30.0
+			blots.append(node)
+		elif node is Sprite2D and node.hframes > 1:
+			if node.name.begins_with("Яма"):
+				pits.append(node)
+			else:
 				waterfalls.append(node)
 
 func _apply_talents() -> void:
@@ -153,7 +156,7 @@ func _gain_star(count := 1) -> void:
 	sound.play("star")
 
 func _on_hero(action: String) -> void:
-	sound.play({"grab": "land", "pull": "jump"}.get(action, action))
+	sound.play({"grab": "land", "pull": "jump", "slide": "roll"}.get(action, action))
 	if action == "light":
 		light_wait = LIGHT_COOLDOWN
 		hero.can_skill = false
@@ -167,7 +170,7 @@ func _burst_light() -> void:
 		if wall.kind == "дым" and absf(wall.position.x - hero.position.x) < reach:
 			wall.dispel()
 	for enemy in blots:
-		if absf(enemy.position.x - hero.position.x) < reach:
+		if enemy.position.distance_to(hero.position) < reach:
 			_strike(enemy, light_id, 2 if talents.has("glow") else 1)
 
 func _strike(enemy: Blot, id: int, power: int) -> void:
@@ -178,69 +181,49 @@ func _strike(enemy: Blot, id: int, power: int) -> void:
 		rewarded[enemy] = true
 		_gain_star()
 
-func _standing_height() -> float:
-	var height := ground_y
-	for islet in islets:
-		if absf(hero.position.x - islet.position.x) < islet.half_width and hero.position.y <= islet.position.y:
-			height = minf(height, islet.position.y)
-	return height
-
 # What the owl wants to say here: {id, lines, limit}, or nothing.
 func _lesson() -> Dictionary:
 	var x := hero.position.x
 	if not told.has("start"):
 		return {"id": "start", "lines": [
-			"Ух-ху! Проснулась, Луми? Землетрясение разбудило весь остров.",
-			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд: ими растёт Древо талантов."]}
+			"Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.",
+			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо."]}
 	if not told.has("blot"):
 		for enemy in blots:
 			var ahead := enemy.position.x - x
 			if enemy.alive() and ahead > 0.0 and ahead < 250.0:
 				return {"id": "blot", "limit": enemy.position.x - 70.0, "lines": [
-					"Это Клякса забвения. Ударь её хвостом: J или клик мышью.",
-					"Три удара — и она рассеется навсегда."]}
+					"Клякса забвения! Ударь её хвостом: J или клик. Трёх раз хватит."]}
 	for wall in walls:
 		var id: String = wall.kind
 		if told.has(id) or wall.gone or x > wall.position.x or wall.position.x - x > 300.0:
 			continue
-		var lines: Array = []
 		var skill := "roll" if id == "колючки" else "light"
 		var cost: int = Talents.LIST[skill].cost
-		if id == "колючки":
-			lines = ["Колючие лозы! Не пройти и не перепрыгнуть… Но внизу есть низкий лаз."]
-		else:
-			lines = ["Дым забвения. Хвост проходит сквозь него, ему страшен только свет."]
+		var lines: Array = ["Колючие лозы! Пешком не пройти, но внизу есть лаз."] if id == "колючки" \
+			else ["Дым забвения. Хвост его не берёт, ему страшен только свет."]
 		if not talents.has(skill):
-			lines.append("Нажми I и открой в Древе «%s» — это %d осколка." % [Talents.LIST[skill].name, cost])
+			lines.append("Нажми I и открой «%s» — это %d осколка." % [Talents.LIST[skill].name, cost])
 			if talents.stars < cost:
-				lines.append("Осколков пока мало. Поищи их на островках позади.")
-		lines.append("Потом жми Shift — и кувырком под лозы!" if id == "колючки" else "Потом нажми E — пусть станет светло!")
-		if id == "дым":
-			lines.append("Свету нужно время, чтобы набраться снова: следи за жёлтой полоской.")
+				lines.append("Осколков пока мало. Поищи их позади.")
+		lines.append("Shift — и кувырком вперёд! Так же пролезешь в низкие норы." if id == "колючки"
+			else "Нажми E. Потом свет набирается заново — следи за жёлтой полоской.")
 		return {"id": id, "limit": wall.position.x - wall.half_width - 40.0, "lines": lines}
 	if not told.has("ledge"):
 		for islet in islets:
-			# the first platform too high to simply jump onto
 			var ahead: float = islet.position.x - islet.half_width - x
-			if islet.grab and islet.position.x > 2900.0 and ahead > 0.0 and ahead < 200.0:
+			if islet.grab and ahead > 0.0 and ahead < 200.0:
 				return {"id": "ledge", "limit": islet.position.x - islet.half_width - 30.0, "lines": [
-					"Высоко! Прыгни у самого края, лицом к нему — и зацепишься лапками.",
+					"Высоко! Прыгни у самого края, лицом к нему, — и зацепишься.",
 					"Потом Пробел или W — подтянуться, S — отпустить."]}
-	if not told.has("vine"):
-		for vine in vines:
-			var ahead: float = vine.position.x - x
-			if ahead > 0.0 and ahead < 220.0:
-				return {"id": "vine", "limit": vine.position.x - 40.0, "lines": [
-					"Крепкая лоза! Подойди к ней и держи W — полезешь вверх.",
-					"S — вниз, Пробел — спрыгнуть."]}
-	if not told.has("end") and x > length - 340.0:
+	if not told.has("end") and x > length - 330.0:
 		return {"id": "end", "lines": [
 			"Умница! Здесь тропа пока обрывается.",
-			"Остальные таланты Древо откроет на следующих островах. Ух-ху!"]}
+			"Лозы и новые таланты ждут тебя на следующем острове. Ух-ху!"]}
 	return {}
 
 func _teach() -> void:
-	if hero.mode != "":
+	if hero.mode != "" or absf(hero.momentum) > 1.0:
 		return
 	if owl.busy() or hero.dead or fade.color.a > 0.1 or hero.position.y < hero.floor_y or hero.rolling:
 		return
@@ -249,7 +232,9 @@ func _teach() -> void:
 		return
 	told[lesson.id] = true
 	var x := minf(hero.position.x + 150.0, lesson.get("limit", length - 100.0))
-	owl.appear(Vector2(maxf(x, hero.position.x + 60.0), ground_y))
+	x = maxf(x, hero.position.x + 60.0)
+	var y := map.floor_at(x, hero.position.y, 80.0)
+	owl.appear(Vector2(x, y if y < LevelMap.NOTHING else hero.position.y))
 	hero.art.scale.x = 1.0
 	lesson_lines = lesson.lines
 
@@ -274,7 +259,6 @@ func _listen(delta: float, next: bool) -> void:
 			owl.leave()
 	dialog.step(delta)
 	owl.talking = dialog.typing()
-	hero.floor_y = _standing_height()
 	hero.step(delta, 0.0, false, false)
 
 func _fireflies() -> CPUParticles2D:
@@ -366,13 +350,12 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		knock *= pow(0.004, delta)
 	var before := hero.position.x
 	if absf(knock) > 5.0:
-		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
-	hero.floor_y = _standing_height()
+		hero.move(knock * delta)
 	hero.step(delta, axis, jump, skill, attack, roll, climb)
 	for lantern in lanterns:
 		if not lantern.lit and hero.position.x >= lantern.position.x:
 			lantern.light_up()
-			wake_x = lantern.position.x
+			wake = lantern.position
 			sound.play("star", -6.0, 0.7)
 	for wall in walls:
 		hero.position.x = wall.block(before, hero.position.x, hero.rolling, hero.facing())
@@ -389,11 +372,26 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		whale.position.y = whale_home.y + sin(time * 0.6) * 8.0
 		if whale.position.x > 1200.0:
 			whale.position.x = -240.0
+	for pit in pits:
+		pit.frame = int(time * 5.0) % pit.hframes
+	_watch_pits()
+	_follow(delta)
 	for enemy in blots:
+		var was := enemy.position.x
 		enemy.step(delta)
+		var floor_there := map.floor_at(enemy.position.x, enemy.position.y, 20.0)
+		if floor_there < LevelMap.NOTHING:
+			enemy.position.y = floor_there
+		else:
+			enemy.position.x = was               # never over a pit or into a step
+			enemy.direction = -enemy.direction
+		if hero.mode == "slide" and enemy.alive() and absf(enemy.position.x - hero.position.x) < 36.0 \
+				and absf(enemy.position.y - hero.position.y) < 40.0:
+			light_id -= 1
+			_strike(enemy, light_id, 3)           # she sweeps it away as she slides
 		if hero.is_hitting():
 			var ahead := (enemy.position.x - hero.position.x) * hero.facing()
-			if ahead > -18.0 and ahead < 100.0 and hero.position.y > enemy.position.y - 50.0:
+			if ahead > -18.0 and ahead < 100.0 and absf(hero.position.y - enemy.position.y + 10.0) < 60.0:
 				_strike(enemy, hero.attack_id, 2 if talents.has("power") else 1)
 	_touch_blots(delta)
 
@@ -404,7 +402,7 @@ func _touch_blots(delta: float) -> void:
 	if invulnerable > 0.0 or hero.rolling or hero.dead:
 		return
 	for enemy in blots:
-		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 28.0 and hero.position.y > enemy.position.y - 26.0:
+		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 28.0 and absf(hero.position.y - enemy.position.y) < 26.0:
 			hurt(enemy.position.x)
 			return
 
@@ -427,13 +425,47 @@ func hurt(from_x: float) -> void:
 	sound.play("defeat")
 	sound.fade_music(1.0)
 
+# The camera follows her down into tunnels.
+func _follow(delta: float) -> void:
+	var want := clampf(hero.position.y - 180.0, 270.0, BOTTOM - 270.0)
+	camera.position.y = lerpf(camera.position.y, want, minf(1.0, delta * 6.0))
+
+# Falling into the water costs a heart and puts her back on firm ground.
+func _watch_pits() -> void:
+	var y := hero.position.y
+	if not hero.dead and hero.mode == "" and y >= hero.floor_y and absf(y - map.floor_at(hero.position.x, y)) < 1.0 \
+			and absf(map.floor_at(hero.position.x - 40.0, y) - y) < 4.0 \
+			and absf(map.floor_at(hero.position.x + 40.0, y) - y) < 4.0:
+		safe = hero.position
+	if y < 640.0 or map.floor_at(hero.position.x, y) < LevelMap.NOTHING:
+		return
+	sound.play("hurt")
+	knock = 0.0
+	if hero.dead:
+		hero.position = safe
+		return
+	health -= 1
+	hud.set_health(health)
+	if health <= 0:
+		hero.position = safe
+		health = 1
+		hurt(safe.x)
+		return
+	hero.position = safe
+	hero.fall_speed = 0.0
+	hero.momentum = 0.0
+	invulnerable = 1.4
+	fade.color.a = 0.8
+
 func _revive() -> void:
 	health = max_health()
 	hud.set_health(health)
 	knock = 0.0
 	invulnerable = 1.4
-	hero.position = Vector2(wake_x, ground_y)
+	hero.position = wake
+	safe = wake
 	hero.revive()
+	camera.position.y = clampf(wake.y - 180.0, 270.0, BOTTOM - 270.0)
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	sound.play("revive")
 	sound.tune("music_island")

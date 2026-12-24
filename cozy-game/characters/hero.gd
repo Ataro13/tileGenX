@@ -33,9 +33,19 @@ var ledge: Islet
 var pull_from := Vector2.ZERO
 var pull_to := Vector2.ZERO
 var pull_time := 0.0
+var slide_speed := 0.0
 const HANG := 100.0         # from her feet to her raised hands
 const CLIMB_SPEED := 130.0
 const PULL_SECONDS := 0.45
+
+# the shape of the earth; without it she walks on the flat floor_y
+var map: LevelMap
+var momentum := 0.0         # speed kept from a slide, fading out
+var slide_dir := 0.0
+const STAND := 86.0         # how tall the body is for walls and ceilings
+const CRAWL := 46.0         # curled up in a roll
+const SIDE := 14.0
+const SLIDE_SPEED := 540.0
 
 # "jump", "land", "attack", "roll", "light", "grab", "pull": the level turns these into sounds
 signal did(action: String)
@@ -82,21 +92,66 @@ func _interrupt() -> void:
 	attacking = false
 	rolling = false
 	mode = ""
+	momentum = 0.0
 	if player != null:
 		player.speed_scale = 1.0
 
+# the surface under her feet: earth, or an islet she is above
+func _surface() -> float:
+	if map == null:
+		return floor_y
+	var height := map.floor_at(position.x, position.y)
+	for islet in islets:
+		if absf(position.x - islet.position.x) < islet.half_width and position.y <= islet.position.y + 0.01:
+			height = minf(height, islet.position.y)
+	return height
+
 func _fall(delta: float) -> void:
+	if map != null:
+		floor_y = _surface()
 	if position.y >= floor_y:
 		return
-	fall_speed += gravity * delta
-	position.y = minf(floor_y, position.y + fall_speed * delta)
+	fall_speed = minf(900.0, fall_speed + gravity * delta)
+	var next := position.y + fall_speed * delta
+	if map != null and fall_speed < 0.0:
+		var roof := map.ceiling_hit(position.x, position.y - STAND, next - STAND)
+		if roof >= 0.0:
+			next = roof + STAND
+			fall_speed = 0.0
+	position.y = minf(floor_y, next)
 	if position.y >= floor_y:
 		fall_speed = 0.0
 		did.emit("land")
 
+# walks sideways, stopped by walls; on the ground she follows the slope
+func move(dx: float, height := STAND) -> bool:
+	if dx == 0.0:
+		return true
+	var x := clampf(position.x + dx, min_x, max_x)
+	if map == null:
+		position.x = x
+		return true
+	var grounded := position.y >= floor_y and fall_speed >= 0.0
+	if map.blocked(x + signf(dx) * SIDE, position.y, height) or map.blocked(x, position.y, height):
+		return false
+	position.x = x
+	if grounded:
+		var below := _surface()
+		if below - position.y <= 16.0:
+			position.y = below
+			floor_y = below
+		else:
+			floor_y = below          # walked off an edge
+	return true
+
+func low_ceiling() -> bool:
+	return map != null and map.blocked(position.x, position.y, STAND)
+
 # climb: -1 is up (W), 1 is down (S)
 func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, roll := false, climb := 0.0) -> void:
 	grab_wait = maxf(0.0, grab_wait - delta)
+	if map != null and mode in ["", "slide"]:
+		floor_y = _surface()
 	# hit or fainted: no control, but she still falls
 	if dead or hurt_time > 0.0:
 		hurt_time = maxf(0.0, hurt_time - delta)
@@ -113,11 +168,20 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 		"climb":
 			_climb(delta, axis, jump, climb)
 			return
+		"slide":
+			_slide(delta, jump)
+			return
 	if climb != 0.0 and grab_wait <= 0.0 and not rolling and not using_skill and _catch_vine(climb):
 		return
 	var grounded := position.y >= floor_y
+	if map != null and grounded and not rolling and map.slide_at(position.x, position.y) != 0.0:
+		_start_slide()
+		return
 	if rolling and not player.is_playing():
-		rolling = false
+		if low_ceiling():
+			player.play("roll")      # still under something: keep rolling until clear
+		else:
+			rolling = false
 	if roll and can_roll and grounded and not rolling and not using_skill:
 		rolling = true
 		attacking = false
@@ -126,7 +190,8 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 		_play("roll")
 		did.emit("roll")
 	if rolling:
-		position.x = clampf(position.x + facing() * roll_speed * delta, min_x, max_x)
+		if not move(facing() * roll_speed * delta, CRAWL) and low_ceiling():
+			art.scale.x = -facing()   # a dead end under a roof: roll back out
 		_fall(delta)                # a roll off an islet drops down
 		return
 	if using_skill and not player.is_playing():
@@ -147,7 +212,15 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 	if axis != 0.0 and not attacking:
 		art.scale.x = signf(axis)
 	var speed := run_speed * (0.35 if attacking and grounded else 1.0)
-	position.x = clampf(position.x + axis * speed * delta, min_x, max_x)
+	momentum = move_toward(momentum, 0.0, (900.0 if grounded else 160.0) * delta)
+	if absf(momentum) > 1.0:
+		# carried on from a slide: steering only helps or brakes a little
+		var steer := axis * speed * 0.4
+		if not move((momentum + steer) * delta):
+			momentum = 0.0
+	else:
+		move(axis * speed * delta)
+	grounded = position.y >= floor_y
 	if jump and grounded:
 		fall_speed = -jump_speed
 		position.y -= 1.0
@@ -252,6 +325,37 @@ func _climb(delta: float, axis: float, jump: bool, climb: float) -> void:
 		mode = ""
 		grab_wait = 0.35
 		player.speed_scale = 1.0
+
+func _start_slide() -> void:
+	_interrupt()
+	slide_dir = map.slide_at(position.x, position.y)
+	art.scale.x = slide_dir
+	mode = "slide"
+	momentum = 0.0
+	slide_speed = run_speed
+	_play("slide")
+	did.emit("slide")
+
+func _slide(delta: float, jump: bool) -> void:
+	slide_speed = minf(SLIDE_SPEED, slide_speed + 520.0 * delta)
+	if jump:
+		# a leap off the slope keeps the speed
+		mode = ""
+		momentum = slide_dir * slide_speed * 0.85
+		fall_speed = -jump_speed
+		position.y -= 1.0
+		floor_y = _surface()
+		_play("jump")
+		did.emit("jump")
+		return
+	move(slide_dir * slide_speed * delta)
+	if position.y < floor_y:
+		mode = ""
+		momentum = slide_dir * slide_speed * 0.8
+	elif map.slide_at(position.x, position.y) != slide_dir:
+		mode = ""                    # flat ground: run out the speed
+		momentum = slide_dir * slide_speed * 0.8
+		_play("run")
 
 func facing() -> float:
 	return art.scale.x

@@ -25,7 +25,8 @@ POSES = [("idle", "keep_idle"), ("breathe", None),
          ("swipe", "attack2"), ("swipe2", None), ("skill", "keep_skill"),
          ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None),
          ("hit", None), ("daze", None), ("down", None),            # see hurt_poses()
-         ("hang", None), ("pull", None), ("climb1", None), ("climb2", None)]  # see climb_poses()
+         ("hang", None), ("pull", None), ("climb1", None), ("climb2", None),
+         ("slide", None)]  # see climb_poses()
 GLOW = (22, -84)            # where the light appears, from the feet
 COLS = 6
 CELL = (272, 128)           # one frame on the sheet
@@ -135,7 +136,7 @@ def hurt_poses(cell):
 def climb_poses(cell):
     """Hanging on an edge, pulling up, and two frames of climbing a vine."""
     out = {}
-    for name, source in [("hang", "hang"), ("pull", "pull"), ("climb1", "climb")]:
+    for name, source in [("hang", "hang"), ("pull", "pull"), ("climb1", "climb"), ("slide", "slide")]:
         rgb, mask = load(source)
         a = shrink(rgb, mask, idle_colours(), cell * rgb.shape[1] * 1.05)
         ys, xs = np.nonzero(a[..., 3])
@@ -227,6 +228,7 @@ ANIMS = {
     "hang": ([("hang", 0.5)], False),
     "pull": ([("hang", 0.14), ("pull", 0.31)], False),
     "climb": ([("climb1", 0.18), ("climb2", 0.18)], True),
+    "slide": ([("slide", 0.5)], False),
 }
 
 
