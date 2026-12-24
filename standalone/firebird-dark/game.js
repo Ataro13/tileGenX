@@ -84,6 +84,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); if (S.mode === 'play') S.mode = 'pause'; });
 document.getElementById('stage').addEventListener('pointerdown', e => {
   e.preventDefault();
+  window.focus(); // preventDefault also blocks focusing: without this an embedded game gets no keys
   if (S.mode !== 'play') return confirm();
   press(e.button === 2 ? 'parry' : 'attack');
 });
@@ -541,6 +542,7 @@ function texts() {
   else if (S.mode === 'win') html = `<h1>Бор свободен</h1><p>Леший рассыпался углями, и в пепле тлеет след Жар-птицы.</p><p class="keys">Время: ${Math.floor(S.time2 / 60)}:${String(Math.floor(S.time2 % 60)).padStart(2, '0')} · смертей: ${S.deaths}</p><p>Enter — в меню</p>`;
   else if (!S.arena) { const t = TIPS.find(([x]) => Math.abs(x - P.x) < 60); hint = t ? t[1] : ''; }
   const title = S.mode === 'play' && S.bannerT > 0 ? S.banner : '';
+  if (S.mode === 'play' && !document.hasFocus()) hint = 'Щёлкните по игре, чтобы включить клавиатуру';
   const key = html + hint + title;
   if (key === shown) return;
   shown = key;

@@ -137,7 +137,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); mouseBlock = false; if (S.mode === 'play') S.mode = 'pause'; });
 document.getElementById('stage').addEventListener('pointerdown', e => {
-  e.preventDefault(); ac();
+  e.preventDefault(); window.focus(); ac();
   if (S.mode !== 'play') { confirm(); return; }
   if (e.button === 0) press.attack();
   if (e.button === 2) mouseBlock = true;
