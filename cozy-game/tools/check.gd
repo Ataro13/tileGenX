@@ -140,7 +140,7 @@ func _ready() -> void:
 			enemy.step(1.0 / 60, show.map, Vector2.INF)
 			if absf(enemy.position.x - was) > 0.1:
 				moved[enemy] = moved.get(enemy, 0) + 1
-	var sound_places := show.blots.all(func(e): return absf(e.position.y - show.map.floor_at(e.position.x, e.position.y)) < 2.0 and not show.map.is_water(e.position))
+	var sound_places: bool = show.blots.all(func(e): return absf(e.position.y - show.map.floor_at(e.position.x, e.position.y)) < 2.0 and not show.map.is_water(e.position))
 	expect(sound_places, "slimes stay on dry ground")
 	expect(show.blots.all(func(e): return moved.get(e, 0) > 600), "and keep walking")
 	for enemy in show.blots:
