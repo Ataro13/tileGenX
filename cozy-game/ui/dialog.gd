@@ -23,7 +23,7 @@ func _init() -> void:
 	face.position = Vector2(12, 20)
 	panel.add_child(face)
 	_label(Vector2(92, 8), 15, Color("ffd054"), "Мудрый Совун")
-	_label(Vector2(430, 82), 11, Color("a89cc8"), "Пробел / клик — дальше · Esc — пропустить")
+	_label(Vector2(350, 82), 11, Color("a89cc8"), "Пробел / клик — дальше · Esc — пропустить")
 	words.position = Vector2(92, 30)
 	words.size = Vector2(532, 52)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
