@@ -33,6 +33,7 @@ var rest := 0.0             # a pause after turning round
 var sparks: Array = []
 
 func _ready() -> void:
+	z_index = 1                      # in front of the slope tiles
 	home = position
 	health = max_health
 	time = fmod(position.x, 7.0)    # so that they do not breathe in step

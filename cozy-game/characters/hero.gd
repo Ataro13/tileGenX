@@ -51,6 +51,7 @@ const SLIDE_SPEED := 540.0
 signal did(action: String)
 
 func setup(scene: PackedScene) -> void:
+	z_index = 1                 # in front of the slope tiles
 	if art != null:
 		art.queue_free()
 	art = scene.instantiate()

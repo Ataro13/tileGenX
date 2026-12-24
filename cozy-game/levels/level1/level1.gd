@@ -94,6 +94,7 @@ func _ready() -> void:
 	add_child(dialog)
 	hud.add_child(skills)
 	add_child(owl)
+	owl.z_index = 1
 	move_child(owl, hero.get_index())
 	add_child(menu)
 	menu.learned.connect(_on_learned)
