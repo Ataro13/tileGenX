@@ -59,8 +59,8 @@ jobs:
         run: |
           g=$(ls ~/.local/share/godot/app_userdata/*/shot_level.jpg 2>/dev/null) || exit 0
           base64 -w0 "$g" | fold -w 4000 | head -14 | awk '{ printf "::notice title=shot_level.%02d::%s\n", NR, $0 }'
-      - name: Screenshot menu
+      - name: Screenshot water
         if: always()
         run: |
-          g=$(ls ~/.local/share/godot/app_userdata/*/shot_menu.jpg 2>/dev/null) || exit 0
-          base64 -w0 "$g" | fold -w 4000 | head -14 | awk '{ printf "::notice title=shot_menu.%02d::%s\n", NR, $0 }'
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_water.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -14 | awk '{ printf "::notice title=shot_water.%02d::%s\n", NR, $0 }'

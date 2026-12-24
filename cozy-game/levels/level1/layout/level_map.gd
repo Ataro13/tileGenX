@@ -1,38 +1,56 @@
-# Answers "where is the ground?" from the shapes of all Ground pieces.
+# Answers "where is the ground?" from the painted TileMapLayer.
 # At any x the earth is a list of solid spans [top, bottom].
 class_name LevelMap
 extends RefCounted
 
 const NOTHING := 4000.0      # "the floor" over a bottomless pit
+const SOLID := 0             # the values of the "kind" custom data of a tile
+const LEDGE := 1
+const WATER := 2
+const DECOR := 3
 
-var pieces: Array = []       # {points (in level space), left, right, slide}
+var origin := Vector2.ZERO
+var cell := Vector2(32, 32)
+var columns := {}            # column -> solid and ledge cells, top to bottom
+var water := {}              # cell -> true
 
-func add(ground: Ground) -> void:
-	var points := PackedVector2Array()
-	for p in ground.polygon:
-		points.append(ground.position + p)
-	var left := INF
-	var right := -INF
-	for p in points:
-		left = minf(left, p.x)
-		right = maxf(right, p.x)
-	pieces.append({"points": points, "left": left, "right": right, "slide": ground.slide})
-
-func spans(x: float) -> Array:
-	var out: Array = []
-	for piece in pieces:
-		if x < piece.left or x >= piece.right:
+func add(layer: TileMapLayer) -> void:
+	if layer.tile_set == null:
+		return
+	origin = layer.position
+	cell = Vector2(layer.tile_set.tile_size)
+	for at in layer.get_used_cells():
+		var data := layer.get_cell_tile_data(at)
+		if data == null:
 			continue
-		var cuts: Array[float] = []
-		var points: PackedVector2Array = piece.points
-		for i in points.size():
-			var a := points[i]
-			var b := points[(i + 1) % points.size()]
-			if (a.x <= x and b.x > x) or (b.x <= x and a.x > x):
-				cuts.append(a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x))
-		cuts.sort()
-		for i in range(0, cuts.size() - 1, 2):
-			out.append([cuts[i], cuts[i + 1], piece.slide])
+		var kind: int = data.get_custom_data("kind")
+		if kind == WATER:
+			water[at] = true
+		elif kind == SOLID or kind == LEDGE:
+			var column: Array = columns.get_or_add(at.x, [])
+			column.append({"row": at.y, "ledge": kind == LEDGE, "left": data.get_custom_data("left"),
+				"right": data.get_custom_data("right"), "slide": data.get_custom_data("slide")})
+	for column in columns.values():
+		column.sort_custom(func(a, b): return a.row < b.row)
+
+func is_water(point: Vector2) -> bool:
+	var at := ((point - origin) / cell).floor()
+	return water.has(Vector2i(at))
+
+# [top, bottom, slide] of everything solid at x
+func spans(x: float) -> Array:
+	var local := (x - origin.x) / cell.x
+	var fx := local - floorf(local)
+	var out: Array = []
+	for tile in columns.get(int(floorf(local)), []):
+		if tile.ledge:
+			continue
+		var y: float = origin.y + tile.row * cell.y
+		var top: float = y + lerpf(tile.left, tile.right, fx)
+		if not out.is_empty() and out[-1][1] >= top - 0.5:
+			out[-1][1] = y + cell.y
+		else:
+			out.append([top, y + cell.y, tile.slide])
 	return out
 
 # the highest surface at x that is not above y - step
@@ -41,6 +59,12 @@ func floor_at(x: float, y: float, step := 14.0) -> float:
 	for span in spans(x):
 		if span[0] >= y - step and span[0] < best:
 			best = span[0]
+	# one-way ledges only hold her from above
+	for tile in columns.get(int(floorf((x - origin.x) / cell.x)), []):
+		if tile.ledge:
+			var top: float = origin.y + tile.row * cell.y
+			if top >= y - 2.0 and top < best:
+				best = top
 	return best
 
 # is there earth where a body of this height, standing on y, would be?

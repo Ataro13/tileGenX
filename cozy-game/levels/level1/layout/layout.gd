@@ -1,4 +1,3 @@
-# The playable part of level 1. "length" is how far Lumi can walk.
+# The playable part of level 1: painted tile layers and the objects on them.
+# The level is as long as whatever is painted on the "Земля" layer.
 extends Node2D
-
-@export var length := 9600.0

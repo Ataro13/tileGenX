@@ -111,11 +111,41 @@ func _ready() -> void:
 		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 530.0))
 		show.knock = 0.0
 
-	expect(show.length == 10000.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
+	expect(show.length == 10016.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
 	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
-	expect(show.map.pieces.size() == 6, "the ground is made of six pieces")
+	var layer: TileMapLayer = show.get_node("Уровень/Земля")
+	expect(show.length == 10016.0 and show.map.columns.size() >= 300 and show.map.water.size() > 100, "the painted tiles are read")
+	expect(layer.get_cell_tile_data(Vector2i(10, 14)) != null and layer.get_cell_tile_data(Vector2i(10, 14)).terrain == 0, "ground tiles belong to the terrain")
+	# autotiling: paint a block in the empty sky and see that Godot picks the right pieces
+	var trial := TileMapLayer.new()
+	trial.tile_set = layer.tile_set
+	add_child(trial)
+	var painted: Array[Vector2i] = []
+	for cx in 4:
+		for cy in 4:
+			painted.append(Vector2i(cx, cy))
+	trial.set_cells_terrain_connect(painted, 0, 0)
+	var corner := trial.get_cell_tile_data(Vector2i(0, 0))
+	var middle := trial.get_cell_tile_data(Vector2i(1, 1))
+	var side := func(data: TileData, bit: int) -> bool: return data.get_terrain_peering_bit(bit) == 0
+	expect(not side.call(corner, TileSet.CELL_NEIGHBOR_TOP_SIDE) and not side.call(corner, TileSet.CELL_NEIGHBOR_LEFT_SIDE) \
+			and side.call(corner, TileSet.CELL_NEIGHBOR_RIGHT_SIDE), "autotiling picks a corner")
+	expect(side.call(middle, TileSet.CELL_NEIGHBOR_TOP_SIDE) and side.call(middle, TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER), "and a middle")
+	trial.queue_free()
+	# the slimes on their own for twenty seconds: none leaves the ground or gets stuck
+	var moved := {}
+	for n in 1200:
+		for enemy in show.blots:
+			var was: float = enemy.position.x
+			enemy.step(1.0 / 60, show.map, Vector2.INF)
+			if absf(enemy.position.x - was) > 0.1:
+				moved[enemy] = moved.get(enemy, 0) + 1
+	var sound_places := show.blots.all(func(e): return absf(e.position.y - show.map.floor_at(e.position.x, e.position.y)) < 2.0 and not show.map.is_water(e.position))
+	expect(sound_places, "slimes stay on dry ground")
+	expect(show.blots.all(func(e): return moved.get(e, 0) > 600), "and keep walking")
 	for enemy in show.blots:
 		enemy.speed = 0.0
+		enemy.position = enemy.home
 	show.invulnerable = 9999.0
 
 	var x := hero.position.x
@@ -126,18 +156,21 @@ func _ready() -> void:
 
 	# a hill: up its side and down again, feet on the ground all the way
 	put.call(880.0)
-	await run.call(36, 1.0)
-	expect(hero.position.x > 1000.0 and hero.position.y == 400.0, "she walks up a hill")
+	await run.call(40, 1.0)
+	expect(hero.position.x > 992.0 and hero.position.y == 418.0, "she walks up a hill")
 	await run.call(70, 1.0)
 	expect(hero.position.x > 1300.0 and hero.position.y > 430.0, "and down again")
 
 	# a step is a wall until she jumps
 	put.call(3900.0)
 	await run.call(30, 1.0)
-	expect(hero.position.x < 3950.0 and hero.position.y == 450.0, "a step stops her")
+	expect(hero.position.x < 3936.0 and hero.position.y == 450.0, "a step stops her")
 	await run.call(50, 1.0, true)
-	expect(hero.position.x > 3960.0 and hero.position.y == 380.0, "she jumps up the step")
+	expect(hero.position.x > 3960.0 and hero.position.y == 386.0, "she jumps up the step")
 
+	put.call(2300.0)
+	show.tick(1.0 / 60, 0.0, false, false, false)
+	await shot.call("water")
 	# swipes and the blot
 	var blot: Blot = show.blots[0]
 	for swipe in 3:
@@ -158,7 +191,6 @@ func _ready() -> void:
 	show.menu.buttons.roll.pressed.emit()
 	show.menu.buttons.light.pressed.emit()
 	show.menu.buttons.power.pressed.emit()
-	await shot.call("menu")
 	show.toggle_menu()
 	expect(hero.can_roll and hero.can_skill and not show.talents.has("power"), "roll and light are learned, the rest waits")
 	hero.art.scale.x = 1.0
@@ -169,13 +201,13 @@ func _ready() -> void:
 	# the low burrow: walking stops, one roll carries her all the way through
 	put.call(3330.0)
 	await run.call(30, 1.0)
-	expect(hero.position.x < 3400.0, "the burrow is too low to walk into")
+	expect(hero.position.x < 3392.0, "the burrow is too low to walk into")
 	await run.call(2, 1.0, false, true)
 	await run.call(90)
-	expect(hero.position.x > 3750.0 and not hero.rolling, "she rolls through the whole burrow")
+	expect(hero.position.x > 3744.0 and not hero.rolling, "she rolls through the whole burrow")
 
 	# the slide into the tunnel
-	put.call(4440.0, 310.0)
+	put.call(4440.0, 322.0)
 	var seen := {}
 	for n in 150:
 		await get_tree().process_frame
@@ -183,16 +215,16 @@ func _ready() -> void:
 		seen[hero.mode] = true
 		if n == 40:
 			await shot.call("slide")
-	expect(seen.has("slide") and hero.position.y == 640.0 and hero.position.x > 5200.0, "she slides down into the tunnel")
+	expect(seen.has("slide") and hero.position.y == 642.0 and hero.position.x > 5200.0, "she slides down into the tunnel")
 	expect(show.camera.position.y > 420.0, "the camera follows her down")
 	await run.call(20, 1.0)
 	await shot.call("tunnel")
-	put.call(5450.0, 640.0)
+	put.call(5450.0, 642.0)
 	await run.call(10, 0.0, true)
-	expect(hero.position.y >= 500.0 + Hero.STAND - 0.1, "her head meets the roof")
+	expect(hero.position.y >= 482.0 + Hero.STAND - 0.1, "her head meets the roof")
 	await run.call(50)
-	expect(hero.position.y == 640.0, "and she lands again")
-	put.call(6200.0, 640.0)
+	expect(hero.position.y == 642.0, "and she lands again")
+	put.call(6200.0, 642.0)
 	for step in 3:
 		await run.call(45, 1.0, true)
 	expect(hero.position.y == 450.0 and hero.position.x > 6550.0, "three jumps lead out of the tunnel")

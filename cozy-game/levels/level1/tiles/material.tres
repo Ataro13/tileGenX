@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://levels/level1/tiles/tiles.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/earth.png" id="earth"]
+[ext_resource type="Texture2D" path="res://levels/level1/tiles/wall.png" id="wall"]
+
+[resource]
+shader = ExtResource("shader")
+shader_parameter/earth = ExtResource("earth")
+shader_parameter/wall = ExtResource("wall")
+shader_parameter/grid_offset = 2.0

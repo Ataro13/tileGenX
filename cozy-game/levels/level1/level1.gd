@@ -6,7 +6,8 @@ extends Node2D
 const LUMI := preload("res://characters/lumi/lumi.tscn")
 const LAYOUT := preload("res://levels/level1/layout/layout.tscn")
 const LIGHT_COOLDOWN := 7.0
-const BOTTOM := 800
+var bottom := 800                # the lowest the camera looks, from the painted ground
+var top := 0
 
 @export var length := 2880.0        # how far Lumi can walk
 @export var ground_y := 450.0       # where her feet stand
@@ -47,7 +48,6 @@ var lanterns: Array[Checkpoint] = []
 var wake := Vector2.ZERO         # where Lumi wakes up after fainting
 var map := LevelMap.new()
 var safe := Vector2.ZERO         # last firm ground, for climbing back out of a pit
-var pits: Array[Sprite2D] = []
 var light_id := 0                # negative, so a burst never looks like a tail swipe
 
 func _ready() -> void:
@@ -77,9 +77,9 @@ func _ready() -> void:
 	_apply_talents()
 	camera.position = Vector2(480, 270)
 	camera.limit_left = 0
-	camera.limit_top = 0
+	camera.limit_top = top
 	camera.limit_right = int(length)
-	camera.limit_bottom = BOTTOM
+	camera.limit_bottom = bottom
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
@@ -110,9 +110,14 @@ func _add_layout() -> void:
 		layout.name = "Уровень"
 		add_child(layout)
 		move_child(layout, get_node("Враги").get_index())
-	length = maxf(length, get_node("Уровень").length)
+	var ground: TileMapLayer = get_node("Уровень/Земля")
+	var used := ground.get_used_rect()
+	var cell := ground.tile_set.tile_size
+	length = maxf(length, used.end.x * cell.x)
+	bottom = maxi(540, mini(used.end.y * cell.y, 800))
+	top = mini(0, used.position.y * cell.y)
 	for node in get_node("Уровень").find_children("*", "", true, false):
-		if node is Ground:
+		if node is TileMapLayer:
 			map.add(node)
 		elif node is StarShard:
 			stars.append(node)
@@ -128,10 +133,7 @@ func _add_layout() -> void:
 			node.limit_x = length - 30.0
 			blots.append(node)
 		elif node is Sprite2D and node.hframes > 1:
-			if node.name.begins_with("Яма"):
-				pits.append(node)
-			else:
-				waterfalls.append(node)
+			waterfalls.append(node)
 
 func _apply_talents() -> void:
 	hero.can_roll = talents.has("roll")
@@ -328,7 +330,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	hud.set_light(1.0 - light_wait / LIGHT_COOLDOWN, talents.has("light"))
 	skills.slots.light.modulate = Color(0.55, 0.55, 0.65) if light_wait > 0.0 else Color.WHITE
 	for water in waterfalls:
-		water.frame = int(time * 12.0) % water.hframes
+		water.frame = int(time * 12.0) % (water.hframes * water.vframes)
 	skills.step(delta)
 	owl.step(delta)
 	for wall in walls:
@@ -372,20 +374,11 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		whale.position.y = whale_home.y + sin(time * 0.6) * 8.0
 		if whale.position.x > 1200.0:
 			whale.position.x = -240.0
-	for pit in pits:
-		pit.frame = int(time * 5.0) % pit.hframes
 	_watch_pits()
 	_follow(delta)
 	for enemy in blots:
-		var was := enemy.position.x
-		enemy.step(delta)
-		var floor_there := map.floor_at(enemy.position.x, enemy.position.y, 20.0)
-		if floor_there < LevelMap.NOTHING:
-			enemy.position.y = floor_there
-		else:
-			enemy.position.x = was               # never over a pit or into a step
-			enemy.direction = -enemy.direction
-		if hero.mode == "slide" and enemy.alive() and absf(enemy.position.x - hero.position.x) < 36.0 \
+		enemy.step(delta, map, Vector2.INF if hero.dead or talking() else hero.position)
+		if hero.mode == "slide" and enemy.alive() and absf(enemy.position.x - hero.position.x) < 44.0 \
 				and absf(enemy.position.y - hero.position.y) < 40.0:
 			light_id -= 1
 			_strike(enemy, light_id, 3)           # she sweeps it away as she slides
@@ -402,7 +395,7 @@ func _touch_blots(delta: float) -> void:
 	if invulnerable > 0.0 or hero.rolling or hero.dead:
 		return
 	for enemy in blots:
-		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 28.0 and absf(hero.position.y - enemy.position.y) < 26.0:
+		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 34.0 and absf(hero.position.y - enemy.position.y) < 36.0:
 			hurt(enemy.position.x)
 			return
 
@@ -427,17 +420,18 @@ func hurt(from_x: float) -> void:
 
 # The camera follows her down into tunnels.
 func _follow(delta: float) -> void:
-	var want := clampf(hero.position.y - 180.0, 270.0, BOTTOM - 270.0)
+	var want := clampf(hero.position.y - 180.0, top + 270.0, bottom - 270.0)
 	camera.position.y = lerpf(camera.position.y, want, minf(1.0, delta * 6.0))
 
 # Falling into the water costs a heart and puts her back on firm ground.
 func _watch_pits() -> void:
 	var y := hero.position.y
+	var wet := map.is_water(hero.position + Vector2(0, -28))
 	if not hero.dead and hero.mode == "" and y >= hero.floor_y and absf(y - map.floor_at(hero.position.x, y)) < 1.0 \
 			and absf(map.floor_at(hero.position.x - 40.0, y) - y) < 4.0 \
 			and absf(map.floor_at(hero.position.x + 40.0, y) - y) < 4.0:
 		safe = hero.position
-	if y < 640.0 or map.floor_at(hero.position.x, y) < LevelMap.NOTHING:
+	if not wet and y < bottom + 60.0:
 		return
 	sound.play("hurt")
 	knock = 0.0
@@ -465,7 +459,7 @@ func _revive() -> void:
 	hero.position = wake
 	safe = wake
 	hero.revive()
-	camera.position.y = clampf(wake.y - 180.0, 270.0, BOTTOM - 270.0)
+	camera.position.y = clampf(wake.y - 180.0, top + 270.0, bottom - 270.0)
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	sound.play("revive")
 	sound.tune("music_island")
