@@ -30,7 +30,7 @@ jobs:
           code=$?
           cat run.log
           report() { sed -z 's/%/%25/g; s/\n/%0A/g'; }
-          echo "::notice title=check::exit $code%0A$(grep -E 'FAIL|CHECK done' run.log | report)"
+          echo "::notice title=check::exit $code%0A$(grep -E 'FAIL|CHECK done|DBG' run.log | report)"
           errors=$(grep -A3 -E '(SCRIPT |Parse |^)ERROR' run.log | head -40)
           if [ -n "$errors" ]; then echo "::error title=godot errors::$(echo "$errors" | report)"; fi
           [ $code -eq 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error' run.log

@@ -114,6 +114,8 @@ func _ready() -> void:
 	expect(show.length == 10016.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
 	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
 	var layer: TileMapLayer = show.get_node("Уровень/Земля")
+	var w: TileMapLayer = show.get_node("Уровень/Вода")
+	print("CHECK DBG len=%s cols=%d water=%d cells=%d set=%s src=%d data=%s" % [show.length, show.map.columns.size(), show.map.water.size(), w.get_used_cells().size(), w.tile_set, w.tile_set.get_source_count(), w.get_cell_tile_data(Vector2i(78, 16))])
 	expect(show.length == 10016.0 and show.map.columns.size() >= 300 and show.map.water.size() > 100, "the painted tiles are read")
 	expect(layer.get_cell_tile_data(Vector2i(10, 14)) != null and layer.get_cell_tile_data(Vector2i(10, 14)).terrain == 0, "ground tiles belong to the terrain")
 	# autotiling: paint a block in the empty sky and see that Godot picks the right pieces
