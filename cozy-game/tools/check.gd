@@ -52,7 +52,7 @@ func _ready() -> void:
 				await RenderingServer.frame_post_draw
 				var still := get_viewport().get_texture().get_image()
 				still.resize(480, 270, Image.INTERPOLATE_NEAREST)
-				still.save_jpg("user://shot_intro.jpg", 0.6)
+				still.save_jpg("user://shot_intro.jpg", 0.25)
 		if n % 4 == 0:
 			await get_tree().process_frame
 		if done[0]:
