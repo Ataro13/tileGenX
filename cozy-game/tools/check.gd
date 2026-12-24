@@ -1,4 +1,4 @@
-# Used by CI: plays every animation of both heroes, drives the showcase with the
+# Used by CI: plays every animation of the hero, drives the showcase with the
 # hero's own movement code and saves a screenshot.
 extends Node
 
@@ -15,21 +15,19 @@ func _ready() -> void:
 	add_child(stage)
 	var back := ColorRect.new()
 	back.color = Color("27344e")
-	back.size = Vector2(640, 360)
+	back.size = Vector2(960, 540)
 	stage.add_child(back)
-	for h in 2:
-		var scene: PackedScene = load(["res://characters/lumi/lumi.tscn", "res://characters/nix/nix.tscn"][h])
-		for i in (ANIMS.size() if h == 0 else 1):
-			var art: Node2D = scene.instantiate()
-			art.position = Vector2(60 + i * 100, 100 + h * 90)
-			stage.add_child(art)
-			var player: AnimationPlayer = art.get_node("AnimationPlayer")
-			expect(player.has_animation(ANIMS[i]), "%s has %s" % [art.name, ANIMS[i]])
-			player.play(ANIMS[i])
-			player.seek(player.current_animation_length * [0.3, 0.25, 0.5, 0.9, 0.5, 0.55][i], true)
-			player.pause()
-			for part in art.find_children("*", "Sprite2D"):
-				expect(part.texture != null, "%s/%s has a texture" % [art.name, part.name])
+	var scene: PackedScene = load("res://characters/lumi/lumi.tscn")
+	for i in ANIMS.size():
+		var art: Node2D = scene.instantiate()
+		art.position = Vector2(130 + (i % 3) * 300, 200 + (i / 3) * 220)
+		stage.add_child(art)
+		var player: AnimationPlayer = art.get_node("AnimationPlayer")
+		expect(player.has_animation(ANIMS[i]), "Lumi has %s" % ANIMS[i])
+		player.play(ANIMS[i])
+		player.seek(player.current_animation_length * [0.3, 0.3, 0.5, 0.5, 0.5, 0.1][i], true)
+		player.pause()
+		expect(art.get_node("Sprite").texture != null, "Lumi has a sprite sheet")
 	if DisplayServer.get_name() != "headless":
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -43,22 +41,22 @@ func _ready() -> void:
 	var x := hero.position.x
 	for n in 30:
 		show.tick(1.0 / 60, 1.0, false, false, false)
-	expect(hero.position.x > x + 60 and hero.player.current_animation == "run", "Lumi runs")
+	expect(hero.position.x > x + 90 and hero.player.current_animation == "run", "Lumi runs")
 	var seen := {}
 	var top := hero.position.y
 	for n in 80:
 		show.tick(1.0 / 60, 0.0, n == 0, false, false)
 		seen[hero.player.current_animation] = true
 		top = minf(top, hero.position.y)
-	expect(seen.has("jump") and seen.has("fall") and top < hero.floor_y - 40 and hero.position.y == hero.floor_y, "Lumi jumps and lands")
+	expect(seen.has("jump") and seen.has("fall") and top < hero.floor_y - 60 and hero.position.y == hero.floor_y, "Lumi jumps and lands")
 
 	# three swipes destroy the blot, one health point each
 	var blot: Node2D = show.blot
 	blot.speed = 0.0
 	for swipe in 3:
-		hero.position.x = 200.0
+		hero.position.x = 300.0
 		hero.art.scale.x = 1.0
-		blot.position.x = 232.0
+		blot.position.x = 360.0
 		blot.knock = 0.0
 		var before: int = blot.health
 		var shot_taken := false
@@ -78,9 +76,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		hero.step(1.0 / 60, 0.0, false, false)
 	expect(not hero.using_skill, "Lumi finishes the skill")
-	hero.position.x = 500.0
 	show.tick(1.0 / 60, 0.0, false, false, false)
-	expect(show.speech.visible, "Nix talks when Lumi is near")
 	expect(not blot.alive() or blot.health == 3, "the blot comes back whole")
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

@@ -3,10 +3,10 @@
 class_name Hero
 extends Node2D
 
-@export var run_speed := 170.0
-@export var jump_speed := 320.0
-@export var gravity := 900.0
-@export var floor_y := 300.0
+@export var run_speed := 250.0
+@export var jump_speed := 480.0
+@export var gravity := 1350.0
+@export var floor_y := 450.0
 
 var art: Node2D
 var player: AnimationPlayer
@@ -50,7 +50,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false) -
 	if axis != 0.0 and not attacking:
 		art.scale.x = signf(axis)
 	var speed := run_speed * (0.35 if attacking and grounded else 1.0)
-	position.x = clampf(position.x + axis * speed * delta, 40.0, 600.0)
+	position.x = clampf(position.x + axis * speed * delta, 60.0, 900.0)
 	if jump and grounded:
 		fall_speed = -jump_speed
 		position.y -= 1.0

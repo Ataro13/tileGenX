@@ -21,7 +21,7 @@ jobs:
           curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/$v/Godot_v${v}_linux.x86_64.zip"
           unzip -q godot.zip && mv "Godot_v${v}_linux.x86_64" "$RUNNER_TEMP/godot"
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
-      - name: Check heroes and animations
+      - name: Check the hero and animations
         run: |
           set +e
           timeout 200 "$RUNNER_TEMP/godot" --headless --path cozy-game --import > run.log 2>&1

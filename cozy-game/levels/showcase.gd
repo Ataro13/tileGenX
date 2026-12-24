@@ -1,42 +1,22 @@
-# A small stage to try Lumi: run, jump, attack the blot and talk to Nix.
+# A small stage to try Lumi: run, jump and attack the blot.
 extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
-const NIX := preload("res://characters/nix/nix.tscn")
-const TALK := [
-	"Луми: Я уверена, что там спрятано сокровище!\nНикс: В прошлый раз там была огромная улитка.\nЛуми: Но она выглядела подозрительно богато!",
-	"Никс: Видела кляксу? Стукни её хвостом.\nЛуми: А ты?\nНикс: А я буду морально поддерживать.",
-	"Луми: Ты опять стоишь на месте?\nНикс: Я исследую. Очень глубоко.\nЛуми: Свои ботинки?\nНикс: Они многое повидали."]
 
 var hero := Hero.new()
 var blot := Blot.new()
-var nix: Node2D
-var speech := Label.new()
-var talk_index := -1
-var near_nix := false
 var keys_down := {}
 
 func _ready() -> void:
-	nix = NIX.instantiate()
-	nix.position = Vector2(540, hero.floor_y)
-	nix.scale.x = -1
-	add_child(nix)
-	blot.position = Vector2(330, hero.floor_y)
+	blot.position = Vector2(500, hero.floor_y)
 	add_child(blot)
-	hero.position = Vector2(120, hero.floor_y)
+	hero.position = Vector2(180, hero.floor_y)
 	add_child(hero)
 	hero.setup(LUMI)
 	var help := Label.new()
 	help.position = Vector2(12, 10)
 	help.text = "Луми, хранительница света\nA/D — бег · Пробел — прыжок · J или левая кнопка — удар хвостом · E — вспышка света"
 	add_child(help)
-	speech.position = Vector2(200, 160)
-	speech.size = Vector2(430, 80)
-	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	speech.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	speech.add_theme_font_size_override("font_size", 13)
-	speech.visible = false
-	add_child(speech)
 
 func _pressed_now(id: String, down: bool) -> bool:
 	var was: bool = keys_down.get(id, false)
@@ -57,16 +37,10 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool) -> v
 	blot.step(delta)
 	if hero.is_hitting():
 		var ahead := (blot.position.x - hero.position.x) * hero.facing()
-		if ahead > -12.0 and ahead < 52.0 and hero.position.y > blot.position.y - 34.0:
+		if ahead > -18.0 and ahead < 100.0 and hero.position.y > blot.position.y - 50.0:
 			blot.hit(hero.attack_id, hero.position.x)
-	var near := absf(hero.position.x - nix.position.x) < 80.0
-	if near and not near_nix:
-		talk_index = (talk_index + 1) % TALK.size()
-		speech.text = TALK[talk_index]
-	near_nix = near
-	speech.visible = near
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Color("27344e"))
-	draw_rect(Rect2(0, 300, 640, 60), Color("3e684e"))
-	draw_rect(Rect2(0, 300, 640, 4), Color("7eb86a"))
+	draw_rect(Rect2(0, 0, 960, 540), Color("27344e"))
+	draw_rect(Rect2(0, 450, 960, 90), Color("3e684e"))
+	draw_rect(Rect2(0, 450, 960, 6), Color("7eb86a"))

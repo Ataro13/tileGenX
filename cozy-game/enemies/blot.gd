@@ -4,8 +4,8 @@ class_name Blot
 extends Node2D
 
 @export var max_health := 3
-@export var speed := 24.0
-@export var roam := 50.0
+@export var speed := 36.0
+@export var roam := 75.0
 @export var respawn_time := 2.0
 
 var health := 3
@@ -20,6 +20,7 @@ var sparks: Array = []
 
 func _ready() -> void:
 	home = position.x
+	scale = Vector2(1.5, 1.5)
 	health = max_health
 
 func alive() -> bool:
@@ -33,7 +34,7 @@ func hit(attack_id: int, from_x: float) -> bool:
 	health -= 1
 	flash = 0.12
 	var side := signf(position.x - from_x)
-	knock = 170.0 * (side if side != 0.0 else 1.0)
+	knock = 250.0 * (side if side != 0.0 else 1.0)
 	_burst(8)
 	if health <= 0:
 		_burst(30)
@@ -65,7 +66,7 @@ func step(delta: float) -> void:
 			position.x += direction * speed * delta
 			if absf(position.x - home) > roam:
 				direction = signf(home - position.x)
-		position.x = clampf(position.x, 20.0, 620.0)
+		position.x = clampf(position.x, 30.0, 930.0)
 	queue_redraw()
 
 func _draw() -> void:
