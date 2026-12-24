@@ -10,18 +10,18 @@
    "repeat": 0
   },
   {
-   "name": "tree",
-   "scroll": 0.06,
-   "x": 520,
-   "y": 66,
-   "repeat": 0
-  },
-  {
    "name": "mountains",
    "scroll": 0.14,
    "x": 0,
    "y": 262,
    "repeat": 1920
+  },
+  {
+   "name": "tree",
+   "scroll": 0.18,
+   "x": 540,
+   "y": 44,
+   "repeat": 0
   },
   {
    "name": "whale",

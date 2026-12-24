@@ -118,8 +118,8 @@ def build():
         im.save(OUT / f"{name}.png")
     layers = [  # back to front; scroll: share of the camera movement
         {"name": "sky", "scroll": 0.0, "x": 0, "y": 0, "repeat": 0},
-        {"name": "tree", "scroll": 0.06, "x": 520, "y": 66, "repeat": 0},
         {"name": "mountains", "scroll": 0.14, "x": 0, "y": 262, "repeat": art["mountains"].width},
+        {"name": "tree", "scroll": 0.18, "x": 540, "y": 44, "repeat": 0},
         {"name": "whale", "scroll": 0.2, "x": 210, "y": 70, "repeat": 0},
         {"name": "islands", "scroll": 0.3, "x": 40, "y": 190, "repeat": 1100},
         {"name": "ground", "scroll": 1.0, "x": 0, "y": GROUND_Y - above, "repeat": art["ground"].width},
