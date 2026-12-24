@@ -109,7 +109,10 @@ func _surface() -> float:
 func _fall(delta: float) -> void:
 	if map != null:
 		floor_y = _surface()
-	if position.y >= floor_y:
+	if position.y >= floor_y and fall_speed >= 0.0:
+		if map != null:
+			position.y = floor_y
+			fall_speed = 0.0
 		return
 	fall_speed = minf(900.0, fall_speed + gravity * delta)
 	var next := position.y + fall_speed * delta
@@ -118,8 +121,9 @@ func _fall(delta: float) -> void:
 		if roof >= 0.0:
 			next = roof + STAND
 			fall_speed = 0.0
-	position.y = minf(floor_y, next)
-	if position.y >= floor_y:
+	# still rising past a ledge: the surface only catches her on the way down
+	position.y = next if fall_speed < 0.0 else minf(floor_y, next)
+	if position.y >= floor_y and fall_speed >= 0.0:
 		fall_speed = 0.0
 		did.emit("land")
 
@@ -220,7 +224,7 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 			momentum = 0.0
 	else:
 		move(axis * speed * delta)
-	grounded = position.y >= floor_y
+	grounded = position.y >= floor_y and fall_speed >= 0.0
 	if jump and grounded:
 		fall_speed = -jump_speed
 		position.y -= 1.0

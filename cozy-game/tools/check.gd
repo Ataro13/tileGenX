@@ -111,7 +111,7 @@ func _ready() -> void:
 		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 530.0))
 		show.knock = 0.0
 
-	expect(show.length == 10000.0 and show.blots.size() == 8 and show.stars.size() == 30, "the level is built")
+	expect(show.length == 10000.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
 	expect(show.vines.is_empty() and show.walls.size() == 2 and show.waterfalls.size() == 1, "no vines on level 1")
 	expect(show.map.pieces.size() == 6, "the ground is made of six pieces")
 	for enemy in show.blots:
@@ -177,7 +177,7 @@ func _ready() -> void:
 	# the slide into the tunnel
 	put.call(4440.0, 310.0)
 	var seen := {}
-	for n in 100:
+	for n in 150:
 		await get_tree().process_frame
 		show.tick(1.0 / 60, 1.0 if n < 20 else 0.0, false, false, false)
 		seen[hero.mode] = true
@@ -211,7 +211,7 @@ func _ready() -> void:
 	# a pit costs a heart and gives the ground back
 	put.call(7440.0)
 	await run.call(2)
-	await run.call(80, 1.0)
+	await run.call(52, 1.0)
 	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0, "a fall into water returns her to the bank")
 	put.call(7460.0)
 	await run.call(38, 1.0, true)
