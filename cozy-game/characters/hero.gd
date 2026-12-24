@@ -1,5 +1,5 @@
-# Movement shared by both heroes. The picture and its animations live in the
-# "art" scene (lumi.tscn or nix.tscn); tune the numbers in the Inspector.
+# Movement and attack of the playable hero. The picture and its animations live
+# in the "art" scene (lumi.tscn); tune the numbers in the Inspector.
 class_name Hero
 extends Node2D
 
@@ -12,6 +12,8 @@ var art: Node2D
 var player: AnimationPlayer
 var fall_speed := 0.0
 var using_skill := false
+var attacking := false
+var attack_id := 0          # lets a target count each swipe only once
 
 func setup(scene: PackedScene) -> void:
 	if art != null:
@@ -20,6 +22,7 @@ func setup(scene: PackedScene) -> void:
 	add_child(art)
 	player = art.get_node("AnimationPlayer")
 	using_skill = false
+	attacking = false
 	_play("idle")
 
 func _play(anim: String) -> void:
@@ -29,18 +32,25 @@ func _play(anim: String) -> void:
 		player.play(anim)
 
 # axis: -1, 0 or 1
-func step(delta: float, axis: float, jump: bool, skill: bool) -> void:
+func step(delta: float, axis: float, jump: bool, skill: bool, attack := false) -> void:
 	var grounded := position.y >= floor_y
 	if using_skill and not player.is_playing():
 		using_skill = false
-	if skill and grounded and not using_skill:
+	if attacking and not player.is_playing():
+		attacking = false
+	if attack and not attacking and not using_skill:
+		attacking = true
+		attack_id += 1
+		_play("attack")
+	if skill and grounded and not using_skill and not attacking:
 		using_skill = true
 		_play("skill")
 	if using_skill:
 		return
-	if axis != 0.0:
+	if axis != 0.0 and not attacking:
 		art.scale.x = signf(axis)
-	position.x = clampf(position.x + axis * run_speed * delta, 40.0, 600.0)
+	var speed := run_speed * (0.35 if attacking and grounded else 1.0)
+	position.x = clampf(position.x + axis * speed * delta, 40.0, 600.0)
 	if jump and grounded:
 		fall_speed = -jump_speed
 		position.y -= 1.0
@@ -50,6 +60,17 @@ func step(delta: float, axis: float, jump: bool, skill: bool) -> void:
 		position.y = minf(floor_y, position.y + fall_speed * delta)
 		if position.y >= floor_y:
 			fall_speed = 0.0
-		_play("jump" if fall_speed < 0.0 else "fall")
-	else:
+		if not attacking:
+			_play("jump" if fall_speed < 0.0 else "fall")
+	elif not attacking:
 		_play("run" if axis != 0.0 else "idle")
+
+func facing() -> float:
+	return art.scale.x
+
+# true while the tail is sweeping in front of the hero
+func is_hitting() -> bool:
+	if not attacking or player.current_animation != "attack":
+		return false
+	var at := player.current_animation_position
+	return at >= 0.09 and at < 0.27

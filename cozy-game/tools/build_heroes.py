@@ -13,13 +13,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
-SCALE = 9.4            # concept pixels per game pixel
+SCALE = 1.0            # concept pixels per game pixel
 FPS = 20
-
-art = Image.open(ROOT / "source" / "heroes_v2.png").convert("RGB")
-W, H = art.size
-rgb = np.array(art).astype(int)
-
 
 def background():
     bg = rgb[5, 5]
@@ -35,14 +30,20 @@ def background():
     return seen
 
 
-solid = ~background()
-# one shared palette keeps the pixel art crisp
-# the palette comes from the characters only, not the cream background
-strip = Image.fromarray(np.array(art)[solid].reshape(1, -1, 3))
-flat = strip.quantize(48, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
-palette = np.array(flat.getpalette()[:144]).reshape(-1, 3)
-index = np.array(art.quantize(palette=flat, dither=Image.Dither.NONE))
-dark = palette.sum(axis=1) < 90
+def load(source, scale):
+    """Makes one source drawing current: pixels, mask, palette and size."""
+    global art, W, H, SCALE, rgb, solid, palette, index, dark
+    art = Image.open(ROOT / "source" / source).convert("RGB")
+    W, H = art.size
+    SCALE = scale
+    rgb = np.array(art).astype(int)
+    solid = ~background()
+    # the palette comes from the characters only, not the cream background
+    strip = Image.fromarray(np.array(art)[solid].reshape(1, -1, 3))
+    flat = strip.quantize(48, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+    palette = np.array(flat.getpalette()[:144]).reshape(-1, 3)
+    index = np.array(art.quantize(palette=flat, dither=Image.Dither.NONE))
+    dark = palette.sum(axis=1) < 90
 
 
 def polygon(points):
@@ -123,6 +124,18 @@ def capsule(name, length, width, fill):
     return part
 
 
+def swoosh():
+    img = Image.new("RGBA", (46, 40))
+    d = ImageDraw.Draw(img)
+    d.pieslice((-22, 0, 45, 39), -80, 80, fill=(255, 244, 205, 235))
+    d.ellipse((-30, 3, 33, 36), fill=(0, 0, 0, 0))
+    d.pieslice((-16, 6, 39, 33), -70, 70, fill=(255, 176, 92, 170))
+    d.ellipse((-28, 7, 29, 32), fill=(0, 0, 0, 0))
+    part = Part("swoosh", img, (0, 0), (0, 0))
+    part.offset = (-8, -20)
+    return part
+
+
 def darker(part, name, k=0.68):
     a = np.array(part.image).astype(float)
     a[..., :3] *= k
@@ -188,8 +201,8 @@ def hero(name, ground, spec):
     parts = {p.name: p for p in [spec["body"], boot, hand,
              capsule("thigh", thigh, spec["leg_width"], spec["leg_colour"]),
              capsule("shin", shin, spec["leg_width"] - 1, spec["shin_colour"]),
-             capsule("upper", upper, spec["arm_width"], lighter(spec["sleeve"])),
-             capsule("fore", fore, spec["arm_width"] - 1, lighter(spec["sleeve"])),
+             capsule("upper", upper, spec["arm_width"], lighter(spec["sleeve"], spec.get("tint", 1.3))),
+             capsule("fore", fore, spec["arm_width"] - 1, lighter(spec["sleeve"], spec.get("tint", 1.3))),
              glow("glow", 22, spec["light"])] + spec.get("extra", [])}
     for part in ("boot", "hand", "thigh", "shin", "upper", "fore"):
         parts[part + "_back"] = darker(parts[part], part + "_back", 0.66)
@@ -206,6 +219,9 @@ def hero(name, ground, spec):
                ("Hand" + side, f"{arm_root}Arm{side}/Fore{side}", "hand" + suffix)]
         nodes += (arm + leg) if side == "Back" else (leg + arm)
     nodes += [("Glow", "Body/ArmFront/ForeFront", "glow")]
+    if "behind" in spec:          # the tail swings round to the front when attacking
+        parts["swoosh"] = swoosh()
+        nodes += [("TailFront", "", "tail"), ("Swoosh", "", "swoosh")]
 
     body_local = (shoulder[0] - hip[0], shoulder[1] - hip[1])
 
@@ -214,7 +230,7 @@ def hero(name, ground, spec):
         a, b = math.radians(t), math.radians(t - k)
         return thigh * math.cos(a) + shin * math.cos(b) + spec["sole"] * math.cos(b)
 
-    def pose(legs=((0, 2), (0, 2)), arms=((0, 10), (0, 10)), lean=0.0, bob=None, air=0.0, tail=0.0, flash=0.0, squash=0.0):
+    def pose(legs=((0, 2), (0, 2)), arms=((0, 10), (0, 10)), lean=0.0, bob=None, air=0.0, tail=0.0, flash=0.0, squash=0.0, strike=False, turn=1.0, sweep=0.0):
         (tb, kb), (tf, kf) = legs
         (sb, eb), (sf, ef) = arms
         ground_y = -max(reach(tb, kb), reach(tf, kf))       # the lower foot stands on the floor
@@ -227,7 +243,7 @@ def hero(name, ground, spec):
 
         anchor = spec["anchor"]                               # body sprite joint relative to the hip
         frame = {
-            "Body": dict(position=onbody(*anchor), rotation=lean, scale=(1 + squash, 1 - squash)),
+            "Body": dict(position=onbody(*anchor), rotation=lean, scale=((1 + squash) * turn, 1 - squash)),
             "LegBack": dict(position=(root[0] - 1, root[1]), rotation=-tb),
             "LegFront": dict(position=(root[0] + 1, root[1]), rotation=-tf),
             "ShinBack": dict(position=(0, thigh), rotation=kb), "ShinFront": dict(position=(0, thigh), rotation=kf),
@@ -239,7 +255,10 @@ def hero(name, ground, spec):
             "Glow": dict(position=(0, fore + 3), scale=(flash, flash), visible=flash > 0.05),
         }
         if "behind" in spec:
-            frame["Tail"] = dict(position=onbody(*spec["tail_at"]), rotation=tail)
+            tx, ty = spec["tail_at"]
+            frame["Tail"] = dict(position=onbody(tx, ty), rotation=tail, visible=not strike)
+            frame["TailFront"] = dict(position=(-tx, hip_y + ty - 3), rotation=-sweep, scale=(-1.0, 1.0), visible=strike)
+            frame["Swoosh"] = dict(position=(14, hip_y - 6), rotation=-sweep * 0.6, visible=strike)
         return frame
 
     def idle(t):
@@ -281,37 +300,64 @@ def hero(name, ground, spec):
         return pose(legs=((-7 + 2 * k, 3 + 92 * k), (7 + 62 * k, 3 + 92 * k)), arms=((-6 - 20 * k, 12 + 30 * k), (4 + 40 * k, 14 + 6 * k)),
                     lean=30 * k, flash=0.8 * burst)
 
+    def attack(t):             # crouch, spin round and whip the tail forward
+        if t < 0.28:
+            k = t / 0.28
+            return pose(legs=((-20 * k, 30 * k), (26 * k, 40 * k)), arms=((40 * k, 40), (-30 * k, 60)), lean=-10 * k,
+                        tail=38 * k, squash=0.08 * k)
+        if t < 0.72:
+            k = (t - 0.28) / 0.44
+            return pose(legs=((-34, 22), (38, 34)), arms=((-70, 30), (-35, 50)), lean=12, turn=-1.0 if k < 0.4 else 1.0,
+                        strike=True, sweep=34 - 62 * k, squash=0.04)
+        k = 1 - (t - 0.72) / 0.28
+        return pose(legs=((-20 * k, 16 * k), (22 * k, 20 * k)), arms=((-30 * k, 20), (-10 * k, 20)), lean=8 * k, tail=-14 * k)
+
     anims = {"idle": (idle, 1.8, True), "run": (run, 0.44, True), "jump": (jump, 0.4, False), "fall": (fall, 0.45, True),
              "skill": (skill, 0.9 if name == "Lumi" else 1.3, False)}
+    if "behind" in spec:
+        anims["attack"] = (attack, 0.36, False)
     return name, parts, nodes, anims
 
 
 def lumi():
-    ground = (520, 731)
-    tail = polygon([(170, 612), (290, 576), (340, 528), (418, 516), (424, 560), (424, 625), (400, 665), (340, 698), (270, 700), (210, 662)])
-    arm = polygon([(418, 440), (446, 400), (470, 430), (476, 515), (482, 540), (470, 566), (424, 566), (414, 530)])
-    paw = polygon([(419, 514), (474, 514), (478, 545), (466, 563), (426, 563), (418, 540)])
-    legs = polygon([(380, 592), (425, 576), (470, 598), (520, 592), (575, 578), (650, 578), (650, 760), (380, 760)])
-    boot = polygon([(498, 664), (556, 658), (566, 690), (594, 705), (596, 732), (520, 732), (512, 690)])
+    K = 2016 / 1568                 # the numbers below are for a 1568 px wide view
+    at = lambda x, y: (round(x * K), round(y * K))
+    area = lambda points: polygon([at(x, y) for x, y in points])
+    shade = lambda x, y: colour(*at(x, y))
+    load("lumi_v3.png", 11.3 * K)
+    ground = at(962, 836)
+    tail = area([(372, 530), (500, 466), (610, 436), (724, 470), (822, 545), (848, 600), (846, 700), (760, 748),
+                    (690, 770), (560, 764), (448, 692), (372, 572)])
+    near_arm = area([(846, 428), (912, 428), (920, 470), (890, 510), (884, 560), (904, 600), (894, 648), (856, 662),
+                        (812, 642), (806, 590), (818, 556), (820, 505)])
+    far_arm = area([(1036, 470), (1068, 470), (1102, 590), (1096, 644), (1044, 644), (1036, 580)])
+    paw = area([(810, 562), (878, 558), (900, 600), (890, 646), (852, 658), (814, 638)])
+    legs = area([(836, 660), (900, 648), (1060, 648), (1120, 700), (1120, 860), (780, 860), (780, 740), (836, 716)])
+    boot = area([(968, 746), (1042, 746), (1048, 776), (1090, 790), (1106, 836), (972, 838)])
 
     colours = np.where(solid, index.astype(int), -1)
-    jacket = nearest((86, 52, 44))
-    pants = nearest((255, 112, 66))
+    tunic = nearest((34, 108, 112))
+    belt = nearest((96, 56, 44))
     yy = np.arange(H)[:, None]
-    colours[arm & solid & (yy <= 545)] = jacket
-    colours[arm & solid & (yy > 545)] = pants
-    body = polygon([(360, 0), (680, 0), (680, 600), (360, 600)]) & ~tail & ~legs
-    behind = [("Tail", "", "tail")]
+    xx = np.arange(W)[None, :]
+    inside = near_arm & solid & (xx >= 846 * K)
+    colours[near_arm & solid] = -1
+    colours[inside & (yy < 648 * K)] = tunic
+    colours[inside & (yy >= 548 * K) & (yy < 606 * K)] = belt
+    body = area([(700, 0), (1150, 0), (1150, 660), (700, 660)]) & ~tail & ~legs & ~far_arm
+    tail = tail & ~near_arm & ~legs
+    orange = shade(1012, 705)
     spec = dict(
-        hip=(505, 572), shoulder=(462, 438), thigh=8, shin=8, sole=7, upper=7, fore=7, leg_width=7, arm_width=6,
-        leg_colour=colour(555, 545), shin_colour=colour(532, 668), sleeve=colour(432, 470), light=(255, 226, 120),
-        body=cut("body", body, (505, 572), colours, inked=True), anchor=(0.0, 0.0),
-        boot=cut("boot", boot, (532, 668)), hand=cut("hand", paw, (447, 520), inked=True),
-        behind=behind, extra=[cut("tail", tail, (418, 560))], tail_at=((418 - 505) / SCALE, (560 - 572) / SCALE))
+        hip=at(942, 614), shoulder=at(884, 456), thigh=7, shin=6, sole=7, upper=7, fore=7, leg_width=7, arm_width=6,
+        leg_colour=orange, shin_colour=orange, sleeve=orange, tint=1.0, light=(255, 226, 120),
+        body=cut("body", body, at(942, 614), colours, inked=True), anchor=(0.0, 0.0),
+        boot=cut("boot", boot, at(1006, 756)), hand=cut("hand", paw, at(850, 570), inked=True),
+        behind=[("Tail", "", "tail")], extra=[cut("tail", tail, at(832, 600))], tail_at=((832 - 942) * K / SCALE, (600 - 614) * K / SCALE))
     return hero("Lumi", ground, spec)
 
 
 def nix():
+    load("heroes_v2.png", 9.4)
     ground = (945, 734)
     hand = polygon([(880, 530), (932, 530), (934, 562), (920, 580), (888, 580), (878, 556)])
     arm = polygon([(858, 430), (905, 396), (946, 430), (950, 536), (936, 582), (880, 584), (868, 540), (852, 520)])
@@ -366,7 +412,7 @@ def write_scene(folder, name, parts, nodes, anims):
                 times = ", ".join("%.3f" % t for t, _ in frames)
                 values = ", ".join(value(prop, f[node][prop]) for _, f in frames)
                 out += [f'tracks/{track}/type = "value"', f'tracks/{track}/path = NodePath("{path}:{prop}")',
-                        f"tracks/{track}/interp = 1", f"tracks/{track}/loop_wrap = true",
+                        f"tracks/{track}/interp = {0 if anim == 'attack' else 1}", f"tracks/{track}/loop_wrap = true",
                         f'tracks/{track}/keys = {{"times": PackedFloat32Array({times}), "transitions": PackedFloat32Array({", ".join("1" for _ in frames)}), '
                         f'"update": {1 if prop == "visible" else 0}, "values": [{values}]}}']
                 track += 1
@@ -394,9 +440,9 @@ def matrix(position, rotation=0.0, scale=(1, 1)):
     return np.array([[c * scale[0], -s * scale[1], position[0]], [s * scale[0], c * scale[1], position[1]], [0, 0, 1]])
 
 
-def render(parts, nodes, frame, size, feet):
+def render(parts, nodes, frame, size, feet, flip=False):
     canvas = Image.new("RGBA", size, (0, 0, 0, 0))
-    world = {"": matrix(feet)}
+    world = {"": matrix(feet, scale=(-1 if flip else 1, 1))}
     for node, parent, part in nodes:
         key = f"{parent}/{node}" if parent else node
         f = frame[node]
@@ -415,8 +461,8 @@ def render(parts, nodes, frame, size, feet):
 
 
 def preview(heroes):
-    order = [("run", 2.64), ("idle", 1.8), ("jump", 0.5), ("fall", 0.8), ("skill", 1.4)]
-    names = {"idle": "стоит", "run": "бежит", "jump": "прыжок", "fall": "падение", "skill": "навык"}
+    order = [("run", 2.2), ("attack", 1.44), ("idle", 1.8), ("jump", 0.5), ("fall", 0.8), ("skill", 1.4)]
+    names = {"idle": "стоит", "run": "бежит", "attack": "атака хвостом", "jump": "прыжок", "fall": "падение", "skill": "навык"}
     from PIL import ImageFont
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 12)
@@ -433,9 +479,16 @@ def preview(heroes):
             if anim == "run":
                 for x in range(0, 320, 40):
                     d.rectangle(((x - t * 170) % 320 - 40, 116, (x - t * 170) % 320 - 26, 118), fill=(46, 80, 62, 255))
-            for hero, x in zip(heroes, (66, 172)):
-                _, parts, nodes, anims = hero
+            for hero, x in zip(heroes, (90, 196)):
+                who, parts, nodes, anims = hero
+                if who == "Nix":
+                    fn, length, loop = anims["idle"]
+                    idle_frame = fn((t / length) % 1)
+                    stage.alpha_composite(render(parts, nodes, idle_frame, stage.size, (x, 108), flip=True))
+                    continue
                 fn, length, loop = anims[anim]
+                if anim == "attack":
+                    t = t % 0.72
                 k = (t / length) % 1 if loop else min(1.0, t / length)
                 lift = 0
                 if anim == "jump":
