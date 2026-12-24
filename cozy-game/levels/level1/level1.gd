@@ -104,7 +104,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	# the cloud whale drifts and bobs
 	whale.position += Vector2(delta * 5.0, 0)
-	whale.position.y = 70.0 + sin(time * 0.6) * 8.0
+	whale.position.y = 62.0 + sin(time * 0.6) * 8.0
 	if whale.position.x > 1200.0:
 		whale.position.x = -240.0
 	for enemy in blots:

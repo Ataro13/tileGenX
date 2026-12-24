@@ -17,32 +17,39 @@
    "repeat": 1920
   },
   {
+   "name": "mountains",
+   "scroll": 0.1,
+   "x": 0,
+   "y": 270,
+   "repeat": 1920
+  },
+  {
    "name": "tree",
-   "scroll": 0.18,
-   "x": 540,
-   "y": 44,
+   "scroll": 0.16,
+   "x": 500,
+   "y": 58,
    "repeat": 0
   },
   {
    "name": "whale",
    "scroll": 0.2,
-   "x": 210,
-   "y": 70,
+   "x": 190,
+   "y": 62,
    "repeat": 0
   },
   {
    "name": "islands",
    "scroll": 0.3,
-   "x": 40,
-   "y": 190,
-   "repeat": 1100
+   "x": 14,
+   "y": 205,
+   "repeat": 1500
   },
   {
    "name": "ground",
    "scroll": 1.0,
    "x": 0,
    "y": 436,
-   "repeat": 2376
+   "repeat": 2058
   }
  ]
 }
