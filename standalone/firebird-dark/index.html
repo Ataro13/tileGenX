@@ -16,7 +16,11 @@
   .red { color: #a8322e; letter-spacing: .3em; text-transform: uppercase; }
   .keys { font-size: .95em; color: #c4b9a5; }
   #banner { left: 0; right: 0; top: 34%; font-size: 2.2em; letter-spacing: .25em; text-transform: uppercase; transition: opacity .6s; }
-  #tip { left: 8%; right: 8%; top: 19%; font-style: italic; }
+  #tip { left: 6%; right: 6%; top: 16%; white-space: pre-line; }
+  #tip:not(:empty) { padding: .35em 1em; background: linear-gradient(90deg, transparent, #07050ad9 18%, #07050ad9 82%, transparent); }
+  #tip::first-line { color: #e0b45a; letter-spacing: .12em; text-transform: uppercase; }
+  #overlay.story { padding-bottom: 2%; background: linear-gradient(transparent 60%, #000e 92%); }
+  .line { font-size: 1.15em; max-width: 34em; min-height: 3em; }
   [hidden] { display: none !important; }
 </style>
 </head>

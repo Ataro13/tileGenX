@@ -6,10 +6,11 @@ from PIL import Image, ImageDraw
 SCALE = 100 / 590          # source pixels -> game pixels (hero ≈100 px on a 360 px screen)
 HERO = {'idle': 656, 'run1': 632, 'run2': 656, 'jump': 682, 'windup': 660, 'strike': 648,
         'follow': 660, 'parry': 690, 'dodge': 740, 'kneel': 660,
-        'run_down': 656, 'run_air': 653, 'upslash': 690}   # hip x in the source picture
+        'upslash': 690}   # hip x in the source picture
 key = Image.open('art/keyframe.png').convert('RGB')
 
 def outline(im, color=(9, 7, 12, 255)):
+    if len(color) == 3: color = (*color, 255)
     a = np.array(im); m = a[..., 3] > 0
     grown = cv2.dilate(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))) > 0
     a[grown & ~m] = color
@@ -121,3 +122,88 @@ tile.save('assets/mid.png')
 
 json.dump(meta, open('assets/hero.json', 'w'))
 print(meta)
+
+# ---- run cycle: one torso, legs posed along a computed path (no foot sliding) ----
+import math
+from PIL import ImageDraw, ImageEnhance
+STRIDE, FRAMES, DUTY = 96, 8, 0.4            # ground covered per cycle (game pixels), frames, stance share
+INK = (9, 7, 12)
+base = np.array(Image.open('assets/hero_run1.png').convert('RGBA'))
+base[(np.abs(base[..., :3].astype(int) - INK).sum(-1) == 0), 3] = 0      # strip the outline, redraw later
+
+def part(poly):
+    m = Image.new('L', (base.shape[1], base.shape[0])); ImageDraw.Draw(m).polygon(poly, fill=255)
+    a = base.copy(); a[np.array(m) == 0, 3] = 0
+    return Image.fromarray(a)
+
+torso = part([(0, 0), (101, 0), (101, 52), (80, 52), (74, 64), (69, 68), (57, 68), (52, 62), (45, 62), (22, 81), (7, 81), (7, 62), (0, 62)])
+thigh = (part([(66, 50), (80, 48), (88, 67), (86, 73), (77, 73), (68, 60)]), (72, 54), (82, 70))
+shin = (part([(75, 66), (87, 65), (90, 85), (101, 88), (101, 98), (81, 98), (81, 86), (76, 76)]), (82, 69), (87, 90))
+
+def limb(piece, a, b, dark):
+    """rotate a cut-out so its joint axis runs from a to b"""
+    im, p0, p1 = piece
+    turn = math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))
+    k, size = 4, 200
+    big = Image.new('RGBA', (size * k, size * k))
+    big.paste(im.resize((im.width * k, im.height * k), Image.Resampling.NEAREST), (size * k // 2 - p0[0] * k, size * k // 2 - p0[1] * k))
+    big = big.rotate(turn, Image.Resampling.NEAREST, center=(size * k // 2, size * k // 2))
+    out = big.resize((size, size), Image.Resampling.NEAREST)
+    if dark:
+        al = out.getchannel('A'); out = ImageEnhance.Brightness(out.convert('RGB')).enhance(.6).convert('RGBA'); out.putalpha(al)
+    return out, (round(a[0] - size // 2), round(a[1] - size // 2))
+
+def leg(canvas_, hip, phase, dark, floor):
+    sweep = STRIDE * DUTY
+    if phase < DUTY:                                   # planted: moves back exactly as fast as the world
+        u = phase / DUTY; foot = (hip[0] + sweep * (.52 - u), floor)
+    else:                                              # swinging forward, heel kicked up early
+        u = (phase - DUTY) / (1 - DUTY); e = u * u * (3 - 2 * u)
+        foot = (hip[0] + sweep * (-.48 + e), floor - math.sin(math.pi * u ** .8) * 17)
+    l1, l2 = 19.0, 21.5
+    dx, dy = foot[0] - hip[0], foot[1] - hip[1]
+    d = max(8.0, min(math.hypot(dx, dy), l1 + l2 - .01))
+    ang = math.atan2(dy, dx) - math.acos(max(-1, min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))))
+    knee = (hip[0] + l1 * math.cos(ang), hip[1] + l1 * math.sin(ang))
+    layer = Image.new('RGBA', canvas_.size)
+    for piece, a, b in ((shin, knee, foot), (thigh, hip, knee)):
+        img_, pos = limb(piece, a, b, dark); layer.alpha_composite(img_, pos) if min(pos) >= 0 else layer.paste(img_, pos, img_)
+    canvas_.alpha_composite(outline(layer, (*INK, 255)))
+
+PAD = 14
+for f in range(FRAMES):
+    t = f / FRAMES
+    bob = round(1.6 * math.cos((t - DUTY / 2) * 4 * math.pi))          # lowest in the middle of a step
+    size = (base.shape[1] + PAD * 2, base.shape[0] + 6)
+    floor_ankle = base.shape[0] - 1 - 7 + 3
+    hip = (PAD + 66, 57 + 3 + bob)
+    frame = Image.new('RGBA', size)
+    leg(frame, (hip[0] + 2, hip[1] - 1), (t + .5) % 1, True, floor_ankle - 1)
+    body = np.array(torso)
+    n_, lab, stats, _ = cv2.connectedComponentsWithStats((body[..., 3] > 0).astype(np.uint8))
+    body[lab != 1 + np.argmax(stats[1:, 4]), 3] = 0          # stray boot pixels
+    cape = body.copy()
+    for x in range(52):                                                 # the cloak ripples
+        dy = round(math.sin(x * .17 + t * math.tau * 2) * 2.4 * (52 - x) / 52)
+        cape[:50, x] = np.roll(body[:, x], dy, axis=0)[:50]
+    layer = Image.new('RGBA', size); layer.paste(Image.fromarray(cape), (PAD, 3 + bob))
+    leg_layer = Image.new('RGBA', size)
+    leg(leg_layer, hip, t, False, floor_ankle)
+    frame.alpha_composite(leg_layer)
+    frame.alpha_composite(outline(layer, (*INK, 255)))
+    frame.save(f'assets/hero_run{f}.png')
+    meta[f'run{f}'] = [PAD + 65, floor_ankle + 8]
+json.dump(meta, open('assets/hero.json', 'w'))
+
+# ---- firebird (keyed from black), training dummy, cut-scene stills ----
+for name in ('bird_up', 'bird_down'):
+    a = np.array(Image.open(f'art/{name}.png').convert('RGB'))
+    alpha = (a.max(-1) > 60).astype(np.uint8) * 255
+    rgba = Image.fromarray(np.dstack([a, alpha]), 'RGBA')
+    small = shrink(rgba.crop(rgba.getchannel('A').getbbox()), 0.17)
+    small.save(f'assets/{name}.png')
+d = chroma('art/dummy.png'); d = d.crop(d.getchannel('A').getbbox()); d = shrink(d, 92 / d.height)
+pad = Image.new('RGBA', (d.width + 2, d.height + 2)); pad.paste(d, (1, 1)); outline(pad).save('assets/dummy.png')
+for i in range(1, 5):
+    Image.open(f'art/cut{i}.png').convert('RGB').resize((640, 360), Image.Resampling.BOX).quantize(96, dither=Image.Dither.NONE).save(f'assets/cut{i}.png')
+print('run, firebird, dummy, cut-scenes done')
