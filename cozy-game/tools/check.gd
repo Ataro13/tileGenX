@@ -58,6 +58,7 @@ func _ready() -> void:
 		if done[0]:
 			break
 	expect(done[0] and phases.has("talk") and phases.has("leave"), "the cutscene plays to the end")
+	expect(intro.sound.played.has("quake") and intro.sound.played.has("pop"), "the cutscene has its sounds")
 	intro.queue_free()
 	await get_tree().process_frame
 
@@ -126,18 +127,37 @@ func _ready() -> void:
 		show.tick(1.0 / 60, 1.0, false, false, false)
 		await get_tree().process_frame
 	expect(hero.position.x > 1550.0 and show.camera.position.x > 1500.0, "the camera follows Lumi")
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		var picture := get_viewport().get_texture().get_image()
-		picture.resize(480, 270, Image.INTERPOLATE_NEAREST)
-		picture.save_jpg("user://shot_level.jpg", 0.6)
 	expect(not blot.alive() or blot.health == 3, "the blot comes back whole")
+	for id in ["jump", "land", "step", "attack", "roll", "light", "blot_hit", "blot_pop"]:
+		expect(show.sound.played.has(id), "the sound %s is played" % id)
+	expect(show.sound.music.stream != null and show.sound.music.playing, "the island music plays")
+
 	show.invulnerable = 0.0
 	hero.position.x = 700.0
 	show.hurt(760.0)
 	expect(show.health == 2 and show.hud.hearts[2].texture == Hud.EMPTY, "a touch costs one heart")
+	expect(hero.player.current_animation == "hit" and show.sound.played.has("hurt"), "Lumi flinches")
+	var at := hero.position.x
+	for n in 40:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(hero.position.x < at - 20 and hero.player.current_animation == "idle", "she is knocked back and recovers")
 	show.hurt(760.0)
 	show.hurt(760.0)
-	expect(show.health == 3 and hero.position.x == show.get_node("Старт").position.x, "with no hearts left she starts again")
+	expect(hero.dead and show.health == 0 and hero.player.current_animation == "death", "with no hearts left she faints")
+	at = hero.position.x
+	for n in 90:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 1.0, n == 0, false, false)
+		if n == 75 and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var lying := get_viewport().get_texture().get_image()
+			lying.resize(480, 270, Image.INTERPOLATE_NEAREST)
+			lying.save_jpg("user://shot_level.jpg", 0.5)
+	expect(hero.dead and hero.position.x <= at and hero.position.y == hero.floor_y, "she cannot move while fainted")
+	for n in 100:
+		await get_tree().process_frame
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(not hero.dead and show.health == 3 and hero.position.x == show.get_node("Старт").position.x, "then she wakes up at the start")
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

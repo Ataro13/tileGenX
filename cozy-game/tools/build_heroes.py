@@ -23,7 +23,8 @@ POSES = [("idle", "keep_idle"), ("breathe", None),
          *[(f"run{i}", None) for i in range(1, 9)],                  # posed by run_cycle.py
          ("jump", "keep_jump"), ("fall", "keep_fall"), ("windup", "keep_windup"),
          ("swipe", "attack2"), ("swipe2", None), ("skill", "keep_skill"),
-         ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None)]
+         ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None),
+         ("hit", None), ("daze", None), ("down", None)]          # see hurt_poses()
 GLOW = (22, -84)            # where the light appears, from the feet
 COLS = 6
 CELL = (272, 128)           # one frame on the sheet
@@ -108,14 +109,33 @@ def roll(ball):
     return out
 
 
+def idle_colours():
+    """Exactly the colours of the standing frame, so nothing shifts between animations."""
+    idle = np.array(Image.open(ROOT / "source" / "lumi" / "keep_idle.png").convert("RGBA"))
+    return Image.fromarray(idle[idle[..., 3] > 0, :3][None]).quantize(32, method=Image.Quantize.MEDIANCUT)
+
+
+def hurt_poses(cell):
+    """Getting hit, dropping to her knees and lying down. "shrink" evens out drawings made too big."""
+    out = {}
+    for name, extra in [("hit", 1.12), ("daze", 1.08), ("down", 1.3)]:
+        rgb, mask = load(name)
+        a = shrink(rgb, mask, idle_colours(), cell * rgb.shape[1] * extra)
+        ys, xs = np.nonzero(a[..., 3])
+        # the lying pose is centred as a whole, the others stand on their tunic
+        middle = (xs.min() + xs.max()) // 2 if name == "down" else body_x(a)
+        frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
+        frame.paste(Image.fromarray(a), (FOOT[0] - middle, FOOT[1] - (ys.max() + 1)))
+        assert frame.getbbox()[2] - frame.getbbox()[0] == xs.max() - xs.min() + 1, f"{name} does not fit"
+        out[name] = frame
+    return out
+
+
 def run_body(palette):
     """Head, torso and tail without arms or legs, placed where the run cycle expects them."""
     rgb, mask = load("run_body")
     ys, xs = np.nonzero(mask)
-    # exactly the colours of the standing frame, so nothing shifts when she starts to run
-    idle = np.array(Image.open(ROOT / "source" / "lumi" / "keep_idle.png").convert("RGBA"))
-    own = Image.fromarray(idle[idle[..., 3] > 0, :3][None]).quantize(32, method=Image.Quantize.MEDIANCUT)
-    a = shrink(rgb, mask, own, (ys.max() - ys.min() + 1) / RUN_BODY_HEIGHT)
+    a = shrink(rgb, mask, idle_colours(), (ys.max() - ys.min() + 1) / RUN_BODY_HEIGHT)
     ys, xs = np.nonzero(a[..., 3])
     frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
     frame.paste(Image.fromarray(a), (FOOT[0] - body_x(a), FOOT[1] + SKIRT - (ys.max() + 1)))
@@ -159,6 +179,7 @@ def build_sheet():
     frames.update({f"run{i + 1}": f for i, f in enumerate(run_cycle.frames(run_body(palette), CELL, FOOT))})
     frames["swipe"], frames["swipe2"] = wave(frames["swipe"])
     frames.update(roll(frames["roll1"]))
+    frames.update(hurt_poses(cell))
     sheet = Image.new("RGBA", (CELL[0] * COLS, CELL[1] * ((len(POSES) + COLS - 1) // COLS)), (0, 0, 0, 0))
     for i, (name, _) in enumerate(POSES):
         sheet.paste(frames[name], (i % COLS * CELL[0], i // COLS * CELL[1]))
@@ -176,6 +197,8 @@ ANIMS = {
     "attack": ([("windup", 0.09), ("swipe", 0.11), ("swipe2", 0.08), ("windup", 0.08)], False),
     "roll": ([("windup", 0.05)] + [(f"roll{i}", 0.075) for i in (1, 2, 3, 4)] + [("windup", 0.05)], False),
     "skill": ([("skill", 0.9)], False),
+    "hit": ([("hit", 0.3)], False),
+    "death": ([("hit", 0.18), ("daze", 0.55), ("down", 0.6)], False),
 }
 
 

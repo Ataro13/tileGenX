@@ -15,6 +15,8 @@ const LINES := [
 
 var phase := "sleep"            # sleep, talk, leave, done
 var time := 0.0
+var sound := Sound.new()
+var quaking := false
 var line := 0
 var line_time := 0.0
 var shake := 0.0
@@ -39,6 +41,8 @@ func _ready() -> void:
 		snores.append(z)
 	_add_dust()
 	_add_dialog()
+	add_child(sound)
+	sound.tune("music_home")
 
 func _add_dust() -> void:
 	dust.position = Vector2(480, -10)
@@ -82,8 +86,8 @@ func _add_dialog() -> void:
 	dialog.add_child(words)
 	ui.add_child(dialog)
 	var skip := Label.new()
-	skip.text = "Пробел — дальше · Esc — пропустить"
-	skip.position = Vector2(690, 8)
+	skip.text = "Пробел — дальше · Esc — пропустить · M — звук"
+	skip.position = Vector2(630, 8)
 	skip.add_theme_font_size_override("font_size", 12)
 	ui.add_child(skip)
 	fade.color = Color(0.03, 0.02, 0.08, 1.0)
@@ -112,6 +116,10 @@ func tick(delta: float, next: bool, skip: bool) -> void:
 
 	# the earthquake: a hard jolt that settles into a tremble
 	if time >= QUAKE_AT:
+		if not quaking:
+			quaking = true
+			sound.play("quake")
+			sound.fade_music(0.6)
 		var since := time - QUAKE_AT
 		shake = maxf(1.5, 9.0 - since * 4.0) if since < 5.0 else 1.0
 		dust.emitting = since < 3.0
@@ -155,6 +163,7 @@ func _say(index: int) -> void:
 	words.text = LINES[index]
 	words.visible_characters = 0
 	dialog.visible = true
+	sound.play("pop")
 
 func _finish() -> void:
 	phase = "done"
