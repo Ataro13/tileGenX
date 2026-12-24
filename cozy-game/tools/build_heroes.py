@@ -24,7 +24,8 @@ POSES = [("idle", "keep_idle"), ("breathe", None),
          ("jump", "keep_jump"), ("fall", "keep_fall"), ("windup", "keep_windup"),
          ("swipe", "attack2"), ("swipe2", None), ("skill", "keep_skill"),
          ("roll1", "roll"), ("roll2", None), ("roll3", None), ("roll4", None),
-         ("hit", None), ("daze", None), ("down", None)]          # see hurt_poses()
+         ("hit", None), ("daze", None), ("down", None),            # see hurt_poses()
+         ("hang", None), ("pull", None), ("climb1", None), ("climb2", None)]  # see climb_poses()
 GLOW = (22, -84)            # where the light appears, from the feet
 COLS = 6
 CELL = (272, 128)           # one frame on the sheet
@@ -131,6 +132,29 @@ def hurt_poses(cell):
     return out
 
 
+def climb_poses(cell):
+    """Hanging on an edge, pulling up, and two frames of climbing a vine."""
+    out = {}
+    for name, source in [("hang", "hang"), ("pull", "pull"), ("climb1", "climb")]:
+        rgb, mask = load(source)
+        a = shrink(rgb, mask, idle_colours(), cell * rgb.shape[1] * 1.05)
+        ys, xs = np.nonzero(a[..., 3])
+        x = FOOT[0] - body_x(a)
+        if name == "hang":                  # her hands are what must meet the edge
+            x = FOOT[0] + 8 - int(np.median(xs[ys < ys.min() + 6]))
+        frame = Image.new("RGBA", CELL, (0, 0, 0, 0))
+        frame.paste(Image.fromarray(a), (x, FOOT[1] - (ys.max() + 1)))
+        out[name] = frame
+    # seen from behind, the other hand and knee are simply the mirror picture
+    width = CELL[0]
+    mirrored = out["climb1"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    out["climb2"] = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    out["climb2"].paste(mirrored, (2 * FOOT[0] - width, 0))
+    for name, frame in out.items():
+        print(name, "box", frame.getbbox())
+    return out
+
+
 def run_body(palette):
     """Head, torso and tail without arms or legs, placed where the run cycle expects them."""
     rgb, mask = load("run_body")
@@ -180,6 +204,7 @@ def build_sheet():
     frames["swipe"], frames["swipe2"] = wave(frames["swipe"])
     frames.update(roll(frames["roll1"]))
     frames.update(hurt_poses(cell))
+    frames.update(climb_poses(cell))
     sheet = Image.new("RGBA", (CELL[0] * COLS, CELL[1] * ((len(POSES) + COLS - 1) // COLS)), (0, 0, 0, 0))
     for i, (name, _) in enumerate(POSES):
         sheet.paste(frames[name], (i % COLS * CELL[0], i // COLS * CELL[1]))
@@ -199,6 +224,9 @@ ANIMS = {
     "skill": ([("skill", 0.9)], False),
     "hit": ([("hit", 0.3)], False),
     "death": ([("hit", 0.18), ("daze", 0.55), ("down", 0.6)], False),
+    "hang": ([("hang", 0.5)], False),
+    "pull": ([("hang", 0.14), ("pull", 0.31)], False),
+    "climb": ([("climb1", 0.18), ("climb2", 0.18)], True),
 }
 
 

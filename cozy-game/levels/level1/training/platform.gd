@@ -5,3 +5,4 @@ class_name Islet
 extends Sprite2D
 
 @export var half_width := 60.0
+@export var grab := true          # can she catch its edge and pull herself up?

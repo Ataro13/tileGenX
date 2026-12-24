@@ -5,6 +5,8 @@ extends Node2D
 
 const LUMI := preload("res://characters/lumi/lumi.tscn")
 const TRAINING := preload("res://levels/level1/training/training.tscn")
+const WORLD := preload("res://levels/level1/world/world.tscn")
+const LIGHT_COOLDOWN := 7.0
 
 @export var length := 2880.0        # how far Lumi can walk
 @export var ground_y := 450.0       # where her feet stand
@@ -38,9 +40,15 @@ var islets: Array[Islet] = []
 var walls: Array[Obstacle] = []
 var rewarded := {}               # blots that have already given their shard
 var lesson_lines: Array = []
+var light_wait := 0.0            # seconds until the light can be cast again
+var vines: Array[Vine] = []
+var waterfalls: Array[Sprite2D] = []
+var lanterns: Array[Checkpoint] = []
+var wake_x := 0.0                # where Lumi wakes up after fainting
 var light_id := 0                # negative, so a burst never looks like a tail swipe
 
 func _ready() -> void:
+	_add_training()
 	hero.floor_y = ground_y
 	hero.max_x = length - 60.0
 	whale = get_node_or_null("Китенок/Кит")
@@ -58,7 +66,9 @@ func _ready() -> void:
 	add_child(sound)
 	sound.tune("music_island")
 	hero.did.connect(_on_hero)
-	_add_training()
+	hero.islets = islets
+	hero.vines = vines
+	wake_x = hero.position.x
 	_apply_talents()
 	camera.position = Vector2(480, 270)
 	camera.limit_left = 0
@@ -68,8 +78,8 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
-	help.position = Vector2(626, 514)
-	help.text = "A/D — бег · Пробел — прыжок · M — звук"
+	help.position = Vector2(528, 514)
+	help.text = "A/D — бег · W/S — лазать · Пробел — прыжок · M — звук"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
@@ -96,17 +106,33 @@ func _add_training() -> void:
 		training.name = "Обучение"
 		add_child(training)
 		move_child(training, get_node("Враги").get_index())
-	for node in get_node("Обучение").find_children("*", "Sprite2D", true, false):
-		if node is StarShard:
-			stars.append(node)
-		elif node is Islet:
-			islets.append(node)
-		elif node is Obstacle:
-			walls.append(node)
+	if not has_node("Мир"):
+		var world := WORLD.instantiate()
+		world.name = "Мир"
+		add_child(world)
+		move_child(world, get_node("Враги").get_index())
+	length = maxf(length, get_node("Мир").length)
+	for part in ["Обучение", "Мир"]:
+		for node in get_node(part).find_children("*", "", true, false):
+			if node is StarShard:
+				stars.append(node)
+			elif node is Islet:
+				islets.append(node)
+			elif node is Obstacle:
+				walls.append(node)
+			elif node is Vine:
+				vines.append(node)
+			elif node is Checkpoint:
+				lanterns.append(node)
+			elif node is Blot:
+				node.limit_x = length - 30.0
+				blots.append(node)
+			elif node is Sprite2D and node.hframes > 1:
+				waterfalls.append(node)
 
 func _apply_talents() -> void:
 	hero.can_roll = talents.has("roll")
-	hero.can_skill = talents.has("light")
+	hero.can_skill = talents.has("light") and light_wait <= 0.0
 	skills.refresh()
 
 func _on_learned(id: String) -> void:
@@ -127,8 +153,10 @@ func _gain_star(count := 1) -> void:
 	sound.play("star")
 
 func _on_hero(action: String) -> void:
-	sound.play(action)
+	sound.play({"grab": "land", "pull": "jump"}.get(action, action))
 	if action == "light":
+		light_wait = LIGHT_COOLDOWN
+		hero.can_skill = false
 		_burst_light()
 
 # The light reaches walls of darkness and blots around her.
@@ -187,7 +215,24 @@ func _lesson() -> Dictionary:
 			if talents.stars < cost:
 				lines.append("Осколков пока мало. Поищи их на островках позади.")
 		lines.append("Потом жми Shift — и кувырком под лозы!" if id == "колючки" else "Потом нажми E — пусть станет светло!")
+		if id == "дым":
+			lines.append("Свету нужно время, чтобы набраться снова: следи за жёлтой полоской.")
 		return {"id": id, "limit": wall.position.x - wall.half_width - 40.0, "lines": lines}
+	if not told.has("ledge"):
+		for islet in islets:
+			# the first platform too high to simply jump onto
+			var ahead: float = islet.position.x - islet.half_width - x
+			if islet.grab and islet.position.x > 2900.0 and ahead > 0.0 and ahead < 200.0:
+				return {"id": "ledge", "limit": islet.position.x - islet.half_width - 30.0, "lines": [
+					"Высоко! Прыгни у самого края, лицом к нему — и зацепишься лапками.",
+					"Потом Пробел или W — подтянуться, S — отпустить."]}
+	if not told.has("vine"):
+		for vine in vines:
+			var ahead: float = vine.position.x - x
+			if ahead > 0.0 and ahead < 220.0:
+				return {"id": "vine", "limit": vine.position.x - 40.0, "lines": [
+					"Крепкая лоза! Подойди к ней и держи W — полезешь вверх.",
+					"S — вниз, Пробел — спрыгнуть."]}
 	if not told.has("end") and x > length - 340.0:
 		return {"id": "end", "lines": [
 			"Умница! Здесь тропа пока обрывается.",
@@ -195,6 +240,8 @@ func _lesson() -> Dictionary:
 	return {}
 
 func _teach() -> void:
+	if hero.mode != "":
+		return
 	if owl.busy() or hero.dead or fade.color.a > 0.1 or hero.position.y < hero.floor_y or hero.rolling:
 		return
 	var lesson := _lesson()
@@ -274,12 +321,14 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_physical_key_pressed(KEY_ESCAPE):
 		skip_talk()
 	var enter := _pressed_now("enter", Input.is_physical_key_pressed(KEY_ENTER))
+	var up := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
+	var down := Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
 	tick(delta, float(right) - float(left),
 		_pressed_now("jump", Input.is_physical_key_pressed(KEY_SPACE)),
 		_pressed_now("skill", Input.is_physical_key_pressed(KEY_E)),
 		_pressed_now("attack", attack),
 		_pressed_now("roll", Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_K)),
-		enter)
+		enter, float(down) - float(up))
 
 func toggle_menu() -> void:
 	if (hero.dead or talking()) and not menu.visible:
@@ -288,8 +337,14 @@ func toggle_menu() -> void:
 	hero.process_mode = Node.PROCESS_MODE_DISABLED if menu.visible else Node.PROCESS_MODE_INHERIT
 	sound.play("pop")
 
-func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false, next := false) -> void:
+func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll := false, next := false, climb := 0.0) -> void:
 	time += delta
+	light_wait = maxf(0.0, light_wait - delta)
+	hero.can_skill = talents.has("light") and light_wait <= 0.0
+	hud.set_light(1.0 - light_wait / LIGHT_COOLDOWN, talents.has("light"))
+	skills.slots.light.modulate = Color(0.55, 0.55, 0.65) if light_wait > 0.0 else Color.WHITE
+	for water in waterfalls:
+		water.frame = int(time * 12.0) % water.hframes
 	skills.step(delta)
 	owl.step(delta)
 	for wall in walls:
@@ -313,7 +368,12 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	if absf(knock) > 5.0:
 		hero.position.x = clampf(hero.position.x + knock * delta, hero.min_x, hero.max_x)
 	hero.floor_y = _standing_height()
-	hero.step(delta, axis, jump, skill, attack, roll)
+	hero.step(delta, axis, jump, skill, attack, roll, climb)
+	for lantern in lanterns:
+		if not lantern.lit and hero.position.x >= lantern.position.x:
+			lantern.light_up()
+			wake_x = lantern.position.x
+			sound.play("star", -6.0, 0.7)
 	for wall in walls:
 		hero.position.x = wall.block(before, hero.position.x, hero.rolling, hero.facing())
 	for shard in stars:
@@ -372,7 +432,7 @@ func _revive() -> void:
 	hud.set_health(health)
 	knock = 0.0
 	invulnerable = 1.4
-	hero.position = Vector2(get_node("Старт").position.x, ground_y)
+	hero.position = Vector2(wake_x, ground_y)
 	hero.revive()
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	sound.play("revive")

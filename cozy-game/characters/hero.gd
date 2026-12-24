@@ -23,7 +23,21 @@ var dead := false
 var can_roll := true
 var can_skill := true
 
-# "jump", "land", "attack", "roll", "light": the level turns these into sounds
+# climbing: the level fills these with its islets and vines
+var islets: Array = []
+var vines: Array = []
+var mode := ""              # "", "hang" (on an edge), "pull" (getting up), "climb" (on a vine)
+var grab_wait := 0.0        # short pause after letting go, so she does not catch it again
+var vine: Vine
+var ledge: Islet
+var pull_from := Vector2.ZERO
+var pull_to := Vector2.ZERO
+var pull_time := 0.0
+const HANG := 100.0         # from her feet to her raised hands
+const CLIMB_SPEED := 130.0
+const PULL_SECONDS := 0.45
+
+# "jump", "land", "attack", "roll", "light", "grab", "pull": the level turns these into sounds
 signal did(action: String)
 
 func setup(scene: PackedScene) -> void:
@@ -67,6 +81,9 @@ func _interrupt() -> void:
 	using_skill = false
 	attacking = false
 	rolling = false
+	mode = ""
+	if player != null:
+		player.speed_scale = 1.0
 
 func _fall(delta: float) -> void:
 	if position.y >= floor_y:
@@ -77,12 +94,26 @@ func _fall(delta: float) -> void:
 		fall_speed = 0.0
 		did.emit("land")
 
-func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, roll := false) -> void:
+# climb: -1 is up (W), 1 is down (S)
+func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, roll := false, climb := 0.0) -> void:
+	grab_wait = maxf(0.0, grab_wait - delta)
 	# hit or fainted: no control, but she still falls
 	if dead or hurt_time > 0.0:
 		hurt_time = maxf(0.0, hurt_time - delta)
 		_fall(delta)
 		queue_redraw()
+		return
+	match mode:
+		"hang":
+			_hang(jump, climb)
+			return
+		"pull":
+			_pull(delta)
+			return
+		"climb":
+			_climb(delta, axis, jump, climb)
+			return
+	if climb != 0.0 and grab_wait <= 0.0 and not rolling and not using_skill and _catch_vine(climb):
 		return
 	var grounded := position.y >= floor_y
 	if rolling and not player.is_playing():
@@ -126,8 +157,101 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 		_fall(delta)
 		if not attacking:
 			_play("jump" if fall_speed < 0.0 else "fall")
+			if not grounded and climb <= 0.0 and grab_wait <= 0.0:
+				_catch_ledge()
 	elif not attacking:
 		_play("run" if axis != 0.0 else "idle")
+
+# in the air, close beside an edge and facing it: her hands close on it
+func _catch_ledge() -> void:
+	if position.y >= floor_y or fall_speed < -80.0:
+		return
+	var hands := position.y - HANG
+	for islet in islets:
+		if not islet.grab or hands < islet.position.y - 16.0 or hands > islet.position.y + 22.0:
+			continue
+		for side in [-1.0, 1.0]:
+			var outside: float = (position.x - (islet.position.x + side * islet.half_width)) * side
+			if outside >= -8.0 and outside <= 28.0 and facing() == -side:
+				mode = "hang"
+				ledge = islet
+				fall_speed = 0.0
+				position = Vector2(islet.position.x + side * (islet.half_width + 8.0), islet.position.y + HANG)
+				_play("hang")
+				did.emit("grab")
+				return
+
+func _hang(jump: bool, climb: float) -> void:
+	if jump or climb < 0.0:
+		mode = "pull"
+		pull_time = 0.0
+		pull_from = position
+		pull_to = Vector2(ledge.position.x - facing() * (ledge.half_width - 20.0), ledge.position.y)
+		_play("pull")
+		did.emit("pull")
+	elif climb > 0.0:
+		mode = ""
+		grab_wait = 0.35
+		position.y += 2.0
+
+# up first, then forward onto the top
+func _pull(delta: float) -> void:
+	pull_time = minf(1.0, pull_time + delta / PULL_SECONDS)
+	position.y = lerpf(pull_from.y, pull_to.y, minf(1.0, pull_time * 1.4))
+	position.x = lerpf(pull_from.x, pull_to.x, clampf((pull_time - 0.45) / 0.55, 0.0, 1.0))
+	if pull_time >= 1.0:
+		mode = ""
+		floor_y = pull_to.y
+		fall_speed = 0.0
+		_play("idle")
+
+func _catch_vine(climb: float) -> bool:
+	for candidate in vines:
+		if absf(position.x - candidate.position.x) > 26.0:
+			continue
+		var top: float = candidate.position.y
+		var up: bool = climb < 0.0 and position.y > top + 2.0 and position.y - 60.0 < candidate.bottom()
+		var down: bool = climb > 0.0 and absf(position.y - top) < 3.0       # from the platform above
+		if up or down:
+			_interrupt()
+			vine = candidate
+			mode = "climb"
+			fall_speed = 0.0
+			position.x = vine.position.x
+			if down:
+				position.y += 4.0
+			_play("climb")
+			did.emit("grab")
+			return true
+	return false
+
+func _climb(delta: float, axis: float, jump: bool, climb: float) -> void:
+	if jump:
+		# leap off, towards the side she is steering
+		mode = ""
+		grab_wait = 0.3
+		player.speed_scale = 1.0
+		if axis != 0.0:
+			art.scale.x = signf(axis)
+			position.x += axis * 30.0
+		fall_speed = -jump_speed * 0.75
+		position.y -= 1.0
+		did.emit("jump")
+		return
+	player.speed_scale = 1.0 if climb != 0.0 else 0.0
+	position.y += climb * CLIMB_SPEED * delta
+	if climb < 0.0 and position.y <= vine.position.y:
+		# the top: step onto the platform the vine hangs from
+		position.y = vine.position.y
+		floor_y = position.y
+		mode = ""
+		grab_wait = 0.25
+		player.speed_scale = 1.0
+		_play("idle")
+	elif climb > 0.0 and position.y >= minf(vine.bottom() + 60.0, floor_y):
+		mode = ""
+		grab_wait = 0.35
+		player.speed_scale = 1.0
 
 func facing() -> float:
 	return art.scale.x

@@ -1,5 +1,6 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
+[ext_resource type="PackedScene" path="res://levels/level1/world/world.tscn" id="world"]
 [ext_resource type="PackedScene" path="res://levels/level1/training/training.tscn" id="training"]
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://enemies/blot.gd" id="blot"]
@@ -20,7 +21,7 @@
 
 [node name="Level1" type="Node2D"]
 script = ExtResource("script")
-length = 2880.0
+length = 6400.0
 ground_y = 450.0
 
 [node name="Небо" type="Parallax2D" parent="."]
@@ -74,6 +75,18 @@ texture = ExtResource("t7")
 centered = false
 offset = Vector2(-65, -157)
 
+[node name="Домик6" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(1400, 250)
+texture = ExtResource("t3")
+centered = false
+offset = Vector2(-45, -169)
+
+[node name="Домик7" type="Sprite2D" parent="ДальниеДомики"]
+position = Vector2(1610, 170)
+texture = ExtResource("t5")
+centered = false
+offset = Vector2(-57, -145)
+
 [node name="Древо" type="Parallax2D" parent="."]
 scroll_scale = Vector2(0.16, 1)
 
@@ -113,6 +126,24 @@ texture = ExtResource("t12")
 centered = false
 offset = Vector2(-68, -123)
 
+[node name="Остров3" type="Sprite2D" parent="Острова"]
+position = Vector2(1330, 300)
+texture = ExtResource("t10")
+centered = false
+offset = Vector2(-70, -140)
+
+[node name="Остров4" type="Sprite2D" parent="Острова"]
+position = Vector2(1980, 250)
+texture = ExtResource("t12")
+centered = false
+offset = Vector2(-68, -123)
+
+[node name="Остров5" type="Sprite2D" parent="Острова"]
+position = Vector2(2500, 330)
+texture = ExtResource("t10")
+centered = false
+offset = Vector2(-70, -140)
+
 [node name="Земля" type="Node2D" parent="."]
 
 [node name="Кусок1" type="Sprite2D" parent="Земля"]
@@ -134,6 +165,8 @@ centered = false
 offset = Vector2(-103, -200)
 
 [node name="Обучение" parent="." instance=ExtResource("training")]
+
+[node name="Мир" parent="." instance=ExtResource("world")]
 
 [node name="Враги" type="Node2D" parent="."]
 
