@@ -103,7 +103,7 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			var picture := get_viewport().get_texture().get_image()
 			picture.resize(480, 270, Image.INTERPOLATE_NEAREST)
-			picture.save_jpg("user://shot_%s.jpg" % id, 0.5)
+			picture.save_jpg("user://shot_%s.jpg" % id, 0.3)
 	var put := func(x: float, y := 450.0) -> void:
 		hero.revive()
 		hero.position = Vector2(x, y)
