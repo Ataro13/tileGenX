@@ -3,8 +3,8 @@
 class_name Hero
 extends Node2D
 
-@export var run_speed := 150.0
-@export var jump_speed := 340.0
+@export var run_speed := 170.0
+@export var jump_speed := 320.0
 @export var gravity := 900.0
 @export var floor_y := 300.0
 
