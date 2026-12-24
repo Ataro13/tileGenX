@@ -7,6 +7,3 @@ release/
 
 # large AI-generated originals; processed sprites live in src/assets (see scripts/prepare_art.py)
 art/
-
-# rendered cutscene video (16 MB), regenerate instead of committing
-standalone/point-and-click/intro.mp4
