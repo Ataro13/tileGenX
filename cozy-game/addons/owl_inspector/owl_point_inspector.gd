@@ -1,3 +1,4 @@
+@tool
 extends EditorInspectorPlugin
 
 const LINES_EDITOR: Script = preload("res://addons/owl_inspector/owl_lines_property.gd")

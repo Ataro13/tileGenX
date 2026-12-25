@@ -1,3 +1,4 @@
+@tool
 # The replica editor for an OwlPoint: a tall multiline field instead of the
 # cramped one-line inspector string, plus a preview of exactly how the owl
 # will say it (blank lines are skipped in the game, so they are skipped here).
