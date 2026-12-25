@@ -55,7 +55,7 @@ func _place(i: int) -> Vector2:
 	return Vector2(12 + i * 60 + (14 if SLOTS[i][0] == "tree" else 0), 466)
 
 func is_locked(id: String) -> bool:
-	return id != "tree" and id != "double" and not talents.has(id)
+	return id != "tree" and not talents.has(id)
 
 func refresh() -> void:
 	for id in slots:

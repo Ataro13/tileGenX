@@ -5,7 +5,7 @@ extends CanvasLayer
 signal learned(id: String)
 
 # where each talent hangs on the Tree
-const PLACES := {"tail": Vector2(480, 396), "roll": Vector2(360, 298), "light": Vector2(530, 214),
+const PLACES := {"tail": Vector2(480, 396), "roll": Vector2(360, 298), "double": Vector2(612, 396), "light": Vector2(530, 214),
 	"power": Vector2(626, 310), "heart": Vector2(236, 204), "glow": Vector2(682, 134)}
 
 var talents: Talents

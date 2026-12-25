@@ -22,7 +22,7 @@ var hurt_time := 0.0        # still reeling from a hit
 var dead := false
 var can_roll := true
 var can_skill := true
-var can_double := true          # a second jump while she is already in the air
+var can_double := false         # second jump: locked until the talent "Двойной прыжок" is learned
 var air_jumps := 0              # extra jumps used since she left the ground
 
 # climbing: the level fills these with its islets and vines

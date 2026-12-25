@@ -108,7 +108,7 @@ func _ready() -> void:
 		hero.revive()
 		hero.position = Vector2(x, y)
 		hero.floor_y = y
-		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 530.0))
+		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 1100.0))
 		show.knock = 0.0
 
 	expect(show.length == 10016.0 and show.blots.size() == 8 and show.stars.size() == 29, "the level is built")
@@ -192,14 +192,32 @@ func _ready() -> void:
 		show.tick(1.0 / 60, 0.0, false, false, false)
 		first_top = minf(first_top, hero.position.y)
 	show.tick(1.0 / 60, 0.0, true, false, false)
-	var second_top := first_top
+	var denied_top := first_top
 	for n in 18:
 		show.tick(1.0 / 60, 0.0, false, false, false)
-		second_top = minf(second_top, hero.position.y)
-	expect(second_top < first_top - 40.0, "she jumps once more in the air")
+		denied_top = minf(denied_top, hero.position.y)
+	expect(denied_top >= first_top - 6.0 and not hero.can_double, "the second jump waits in the talent tree")
+	show.talents.stars = 9
+	show.toggle_menu()
+	show.menu.buttons.double.pressed.emit()
+	show.toggle_menu()
+	expect(hero.can_double, "the tree teaches the second jump")
 	for n in 90:
 		show.tick(1.0 / 60, 0.0, false, false, false)
 	expect(hero.position.y == ground_y, "and comes down again")
+	show.tick(1.0 / 60, 0.0, true, false, false)
+	var again_top := ground_y
+	for n in 18:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+		again_top = minf(again_top, hero.position.y)
+	show.tick(1.0 / 60, 0.0, true, false, false)
+	var second_top := again_top
+	for n in 18:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+		second_top = minf(second_top, hero.position.y)
+	expect(second_top < again_top - 40.0, "she jumps once more in the air")
+	for n in 90:
+		show.tick(1.0 / 60, 0.0, false, false, false)
 
 	# a hill: up its side and down again, feet on the ground all the way
 	put.call(880.0)
@@ -391,16 +409,59 @@ func _ready() -> void:
 	expect(moved_scene.hero.position == Vector2(600, 450), "she starts where the start marker is")
 	moved_scene.queue_free()
 
-	# the working scene itself: the clean scaffold the author builds the level in
-	var clean: Node2D = load("res://levels/level1/level1.tscn").instantiate()
-	add_child(clean)
-	clean.set_physics_process(false)
-	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
-	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
-	expect(clean_ground.get_used_cells().is_empty() and clean.stars.is_empty() and clean.blots.is_empty() \
-		and clean.islets.is_empty() and clean.owl_points.is_empty(), "the working scene is clean and empty")
-	expect(not (clean.get_node("Горы") is Parallax2D) and clean.get_node("Горы").get_child_count() == 0 \
-		and clean_water.get_used_cells().is_empty(), "and its groups and layers start empty")
-	clean.queue_free()
+	# the new things on the real scene: the bridge is walkable, the mushroom launches her,
+	# the horizontal vine carries her over the pit and the spikes really hurt
+	var gear: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	add_child(gear)
+	gear.set_physics_process(false)
+	for point in gear.owl_points:
+		gear.told[point.lesson_id] = true
+	var gear_hero: Node2D = gear.hero
+	expect(gear.length == 25280.0 and gear.stars.size() == 107 and gear.blots.size() == 16, "the big level is built in the working scene")
+	expect(gear.vines.size() == 13 and gear.spikes.size() == 4 and gear.bouncers.size() == 18, "vines, spikes and mushroom trampolines are in")
+	var bridge: Node2D = gear.get_node("Уровень/Уступы/Мост1")
+	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.position.x > bridge.position.x - 120.0 and gear_hero.position.y == bridge.position.y, "the wooden bridge carries her")
+	var pad: Node2D = gear.bouncers[0]
+	gear_hero.position = Vector2(pad.position.x, pad.position.y + 30.0)
+	gear_hero.fall_speed = 200.0
+	gear_hero.mode = ""
+	gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.fall_speed < 0.0, "the mushroom trampoline launches her")
+	for n in 30:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.position.y < pad.position.y - 200.0, "and high enough for the terraces")
+	var hvine: Node2D = gear.get_node("Уровень/Уступы/ЛианаШахта")
+	gear_hero.position = Vector2(hvine.position.x, hvine.position.y)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	for n in 12:
+		gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.position.y == hvine.position.y and gear_hero.position.x > hvine.position.x, "the horizontal vine carries her")
+	var spike_pad: Node2D = gear.spikes[0]
+	var health_before: int = gear.health
+	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear.health < health_before, "the wooden spikes hurt")
+	var shaft: Node2D = gear.vines[1]
+	gear_hero.position = Vector2(shaft.position.x, 400.0)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	gear_hero.grab_wait = 0.0
+	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
+	expect(gear_hero.mode == "climb", "a vertical vine lifts her to the canopy")
+	gear.queue_free()
+	# the starter strip is kept as a check fixture
+	var fixture: Node2D = load("res://tools/check_level_fixture.tscn").instantiate()
+	add_child(fixture)
+	fixture.set_physics_process(false)
+	var fixture_ground: TileMapLayer = fixture.get_node("Уровень/Земля")
+	expect(fixture.length == 10016.0 and not fixture_ground.get_used_cells().is_empty(), "the starter strip stays a check fixture")
+	fixture.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

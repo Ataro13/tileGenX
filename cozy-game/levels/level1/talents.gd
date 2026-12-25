@@ -6,6 +6,7 @@ extends RefCounted
 const LIST := {
 	"tail":  {"name": "Удар хвостом", "cost": 0, "needs": "", "level": 1, "text": "J или клик. Уже открыт."},
 	"roll":  {"name": "Кувырок", "cost": 3, "needs": "tail", "level": 1, "text": "Shift. Проскакивает под колючками и сквозь клякс."},
+	"double": {"name": "Двойной прыжок", "cost": 2, "needs": "tail", "level": 1, "text": "Пробел в воздухе — ещё раз. Второй прыжок выше первого."},
 	"light": {"name": "Свет", "cost": 4, "needs": "roll", "level": 1, "text": "E. Разгоняет тёмный дым и жжёт кляксы рядом."},
 	"power": {"name": "Сильный хвост", "cost": 3, "needs": "tail", "level": 2, "text": "Один удар хвостом бьёт как два."},
 	"heart": {"name": "Крепкое сердце", "cost": 4, "needs": "roll", "level": 2, "text": "Ещё одно сердечко."},

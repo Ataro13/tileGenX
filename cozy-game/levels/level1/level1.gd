@@ -52,6 +52,8 @@ var rewarded := {}               # blots that have already given their shard
 var lesson_lines: Array = []
 var light_wait := 0.0            # seconds until the light can be cast again
 var vines: Array[Vine] = []
+var spikes: Array[WoodSpikes] = []
+var bouncers: Array[MushroomTrampoline] = []
 var waterfalls: Array[Sprite2D] = []
 var lanterns: Array[Checkpoint] = []
 var wake := Vector2.ZERO         # where Lumi wakes up after fainting
@@ -93,7 +95,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
-	help.text = "A/D — бег · Пробел — прыжок, в воздухе — ещё раз · W/S — уступы · Esc — меню"
+	help.text = "A/D — бег · Пробел — прыжок (двойной — талант Древа) · W/S — уступы и лианы · Esc — меню"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	# the hint hugs the lower right corner, however long the words are
@@ -170,7 +172,7 @@ func _add_layout() -> void:
 	var used := ground.get_used_rect()
 	var cell := ground.tile_set.tile_size
 	length = maxf(length, used.end.x * cell.x)
-	bottom = maxi(540, mini(used.end.y * cell.y, 800))
+	bottom = maxi(800, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
 	top = mini(0, used.position.y * cell.y)
 	for node in get_node("Уровень").find_children("*", "", true, false):
 		if node is TileMapLayer:
@@ -187,6 +189,10 @@ func _add_layout() -> void:
 			lanterns.append(node)
 		elif node is OwlPoint:
 			owl_points.append(node)
+		elif node is WoodSpikes:
+			spikes.append(node)
+		elif node is MushroomTrampoline:
+			bouncers.append(node)
 		elif node is Blot:
 			node.limit_x = length - 30.0
 			blots.append(node)
@@ -254,6 +260,7 @@ func _on_resume() -> void:
 
 func _apply_talents() -> void:
 	hero.can_roll = talents.has("roll")
+	hero.can_double = talents.has("double")
 	hero.can_skill = talents.has("light") and light_wait <= 0.0
 	skills.refresh()
 
@@ -305,7 +312,8 @@ func _point_lesson() -> Dictionary:
 	for point in owl_points:
 		if not point.active or told.has(point.lesson_id):
 			continue
-		if absf(hero.position.x - point.position.x) > point.trigger_radius:
+		if absf(hero.position.x - point.position.x) > point.trigger_radius \
+				or absf(hero.position.y - point.position.y) > 240.0:
 			continue
 		var words: Array = point.hint_lines()
 		if words.is_empty():
@@ -329,7 +337,7 @@ func _lesson() -> Dictionary:
 		return {"id": "start", "lines": [
 			"Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.",
 			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.",
-			"Пробел в воздухе — второй прыжок, выше первого."]}
+			"Глубже в лесу Древо научит тебя второму прыжку. Ух-ху!"]}
 	if not told.has("blot"):
 		for enemy in blots:
 			var ahead := enemy.position.x - x
@@ -408,12 +416,12 @@ func _listen(delta: float, next: bool) -> void:
 
 func _fireflies() -> CPUParticles2D:
 	var motes := CPUParticles2D.new()
-	motes.position = Vector2(length / 2, 390)
-	motes.amount = 90
+	motes.position = Vector2(length / 2, (top + bottom) / 2)
+	motes.amount = 150
 	motes.lifetime = 7.0
 	motes.preprocess = 7.0
 	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	motes.emission_rect_extents = Vector2(length / 2, 60)
+	motes.emission_rect_extents = Vector2(length / 2, maxf(60.0, (bottom - top) / 2))
 	motes.gravity = Vector2(0, -2)
 	motes.spread = 180.0
 	motes.initial_velocity_min = 3.0
@@ -486,6 +494,8 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 		wall.step(delta)
 	for shard in stars:
 		shard.step(delta)
+	for pad in bouncers:
+		pad.step(delta)
 	if down_time > 0.0:
 		# darken over the last moment, then wake up at the start
 		down_time -= delta
@@ -502,9 +512,12 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	var before := hero.position.x
 	if absf(knock) > 5.0:
 		hero.move(knock * delta)
+	if jump and not hero.can_double and hero.mode == "" and hero.position.y < hero.floor_y - 4.0:
+		skills.nudge("double")          # she slaps the locked slot: open the talent in the Tree (I)
 	hero.step(delta, axis, jump, skill, attack, roll, climb)
 	for lantern in lanterns:
-		if not lantern.lit and hero.position.x >= lantern.position.x:
+		if not lantern.lit and absf(hero.position.x - lantern.position.x) < 240.0 \
+				and absf(hero.position.y - lantern.position.y) < 180.0:
 			lantern.light_up()
 			wake = lantern.position
 			sound.play("star", -6.0, 0.7)
@@ -515,6 +528,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 				and absf(shard.position.y - (hero.position.y - 40.0)) < 48.0:
 			shard.take()
 			_gain_star()
+	_bounce_pads()
 	_teach()
 	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
 	_watch_pits()
@@ -530,6 +544,7 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 			if ahead > -18.0 and ahead < 100.0 and absf(hero.position.y - enemy.position.y + 10.0) < 60.0:
 				_strike(enemy, hero.attack_id, 2 if talents.has("power") else 1)
 	_touch_blots(delta)
+	_touch_spikes()
 
 # A blot that touches Lumi takes a heart. Rolling slips through.
 func _touch_blots(delta: float) -> void:
@@ -540,6 +555,38 @@ func _touch_blots(delta: float) -> void:
 	for enemy in blots:
 		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 34.0 and absf(hero.position.y - enemy.position.y) < 36.0:
 			hurt(enemy.position.x)
+			return
+
+# Landing on a mushroom cap (or walking into it) throws her up; she keeps the run.
+func _bounce_pads() -> void:
+	if hero.dead or hero.mode != "":
+		return
+	for pad in bouncers:
+		if absf(hero.position.x - pad.position.x) > pad.half_width:
+			continue
+		if hero.position.y < pad.position.y - 14.0 or hero.position.y > pad.position.y + 115.0:
+			continue
+		if hero.fall_speed < -120.0:
+			continue
+		hero.fall_speed = -pad.bounce_speed
+		hero.position.y = pad.position.y - 2.0
+		hero.air_jumps = 0
+		pad.bounce()
+		sound.play("jump")
+		return
+
+# Wooden stakes on the ground: touching the tips costs a heart and pops her up.
+func _touch_spikes() -> void:
+	if invulnerable > 0.0 or hero.dead or hero.mode in ["climb", "hang", "pull"]:
+		return
+	for spike in spikes:
+		if absf(hero.position.x - spike.position.x) < spike.half_width \
+				and hero.position.y > spike.position.y - spike.damage_height \
+				and hero.position.y <= spike.position.y + 8.0:
+			hurt(spike.position.x)
+			if not hero.dead:
+				hero.fall_speed = minf(hero.fall_speed, -260.0)
+				hero.position.y -= 6.0
 			return
 
 func hurt(from_x: float) -> void:

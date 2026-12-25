@@ -109,7 +109,7 @@ def icons():
     d.rectangle((30, 8, 44, 12), fill=CREAM)
     wide = outlined(48, lambda d: (d.ellipse((2, 2, 45, 45), outline=SKY, width=3),
                                    d.ellipse((8, 8, 39, 39), outline=GOLD, width=2), sparkle(d, 24, 24, 13, GOLD, WHITE)))
-    for name, im in [("tail", fitted(wave, 48)), ("roll", fitted(frame(16), 44)), ("light", fitted(fx.crop((256, 0, 384, 128)), 52)),
+    for name, im in [("tail", fitted(wave, 48)), ("roll", fitted(frame(16), 44)), ("double", fitted(frame(10), 48)), ("light", fitted(fx.crop((256, 0, 384, 128)), 52)),
                      ("power", power), ("heart", life), ("glow", wide)]:
         im.save(UI / f"talent_{name}.png")
     fitted(Image.open(ROOT / "levels" / "level1" / "objects" / "tree.png").convert("RGBA"), 44).save(UI / "talent_tree.png")
