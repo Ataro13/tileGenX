@@ -342,6 +342,8 @@ func _ready() -> void:
 			and show.sound.music.bus == &"Music", "music volume works")
 	Settings.music = 1.0
 	Settings.apply()
+	expect(Screen.mode == 0 and int(ProjectSettings.get_setting("display/window/size/window_width_override")) == 1280 \
+		and str(ProjectSettings.get_setting("display/window/stretch/scale_mode")) == "fractional", "the old window is back, without the integer frame")
 	show.pause.back()
 	show.pause.back()
 	expect(not get_tree().paused and not show.pause.visible, "and it closes")
@@ -374,6 +376,10 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	expect(absf(moved_scene.get_node("Острова/ОстровЛевый").global_position.x - 1234.0 - 350.0) < 0.1, "and it lags behind like a far thing")
+	expect(not (moved_scene.get_node("Горы") is Parallax2D), "mountains are a plain editable group")
+	expect(absf(moved_scene.get_node("Горы/Картинка2").position.x - moved_scene.get_node("Горы/Картинка").position.x - 1920.0) < 0.1, "the mountain strip keeps its spacing")
+	var stump_node: Node2D = moved_scene.get_node("Уровень/Уступы/stump_4")
+	expect(not stump_node.z_as_relative and stump_node.z_index == 1, "the stump layer can be changed in the Inspector")
 	moved_scene.camera.position = Vector2(480, 270)
 	await get_tree().process_frame
 	await get_tree().process_frame

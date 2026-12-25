@@ -8,10 +8,13 @@ const LIGHT_COOLDOWN := 7.0
 const LEVEL := 1
 # How far away each layer of distant things is: 0 hangs still on the screen, 1 moves
 # with the ground. Smaller is farther.
-const DEPTH := {"ДальниеДомики": 0.2, "Древо": 0.16, "Китенок": 0.2, "Острова": 0.3}
+const DEPTH := {"Небо": 0.0, "Горы": 0.1, "ДальниеДомики": 0.2, "Древо": 0.16, "Китенок": 0.2, "Острова": 0.3}
 # the night air between: the farther, the bluer and dimmer (white = no haze)
-const HAZE := {"ДальниеДомики": Color(0.66, 0.68, 0.9), "Древо": Color(0.82, 0.83, 0.98),
-	"Китенок": Color(0.76, 0.79, 0.96), "Острова": Color(0.77, 0.79, 0.95)}
+const HAZE := {"Небо": Color.WHITE, "Горы": Color.WHITE, "ДальниеДомики": Color(0.66, 0.68, 0.9),
+	"Древо": Color(0.82, 0.83, 0.98), "Китенок": Color(0.76, 0.79, 0.96), "Острова": Color(0.77, 0.79, 0.95)}
+# whole strips (the sky, the repeating mountains): every piece shares one anchor,
+# so the pieces keep their editor spacing instead of bunching up as the camera moves
+const STRIPS := {"Небо": true, "Горы": true}
 var bottom := 800                # the lowest the camera looks, from the painted ground
 var top := 0
 
@@ -126,16 +129,29 @@ func _ready() -> void:
 # the ground as the camera moves on.
 func _place_far() -> void:
 	for name in DEPTH:
-		var layer := get_node_or_null(NodePath(name)) as Parallax2D
+		var layer := get_node_or_null(NodePath(name)) as Node2D
 		if layer == null:
 			continue
-		layer.scroll_offset = layer.position
-		layer.scroll_scale = Vector2.ONE
-		layer.modulate = HAZE[name]
+		if layer is Parallax2D:      # plain Node2D groups need no stopping; old scenes may still use Parallax2D
+			var parallax := layer as Parallax2D
+			parallax.scroll_offset = parallax.position
+			parallax.scroll_scale = Vector2.ONE
+		var tint: Color = HAZE.get(name, Color.WHITE)
+		if tint != Color.WHITE:      # sky and mountains keep the modulate set in the editor
+			layer.modulate = tint
+		var strip_anchor := 480.0
+		if STRIPS.has(name):
+			for child in layer.get_children():
+				if child is Node2D:
+					var sx: float = layer.position.x + (child as Node2D).position.x
+					strip_anchor = 480.0 if sx < 960.0 else sx
+					break
 		for child in layer.get_children():
 			if child is Node2D:
-				var x: float = layer.position.x + child.position.x
-				far.append([child, child.position, DEPTH[name], 480.0 if x < 960.0 else x])
+				var picture := child as Node2D
+				var x: float = layer.position.x + picture.position.x
+				var anchor: float = strip_anchor if STRIPS.has(name) else (480.0 if x < 960.0 else x)
+				far.append([picture, picture.position, DEPTH[name], anchor])
 
 func _process(_delta: float) -> void:
 	for item in far:

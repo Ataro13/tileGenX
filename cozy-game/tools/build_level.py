@@ -295,8 +295,11 @@ def read_scene():
         name, parent = re.search(r'name="([^"]+)"', head), re.search(r'parent="([^"]+)"', head)
         if not name or not parent:
             continue
+        depths = {"Небо": 0.0, "Горы": 0.1, "ДальниеДомики": 0.2, "Древо": 0.16, "Китенок": 0.2, "Острова": 0.3}
         if 'type="Parallax2D"' in head:
             layers[name[1]] = (vector(body, "scroll_scale", (1, 1))[0], vector(body, "repeat_size", (0, 0))[0], vector(body, "position", (0, 0)))
+        elif name[1] in depths:
+            layers[name[1]] = (depths[name[1]], 0, vector(body, "position", (0, 0)))
         m = re.search(r'^texture = ExtResource\("([^"]+)"\)', body, re.M)
         if 'type="Sprite2D"' in head and m:
             scroll, repeat, base = layers.get(parent[1], (1.0, 0, (0, 0)))
