@@ -153,14 +153,13 @@ func _ready() -> void:
 	var custom := OwlPoint.new()
 	custom.lesson_id = "custom_test"
 	custom.lines = "Первая строка.\nВторая строка."
-	custom.skill_hint = "light"
 	custom.position = hero.position + Vector2(40, 0)
 	custom.trigger_radius = 100.0
 	show.owl_points.append(custom)
 	var lesson: Dictionary = show._lesson()
 	var words: Array = lesson.get("lines", [])
 	expect(lesson.get("id") == "custom_test" and lesson.get("at") == custom.position \
-		and words.size() == 3 and str(words[1]).begins_with("Нажми I"), "a moved owl point speaks its own hint")
+		and words.size() == 2 and str(words[0]) == "Первая строка." and str(words[1]) == "Вторая строка.", "a moved owl point speaks exactly what is written, nothing added")
 	show.owl_points.erase(custom)
 	custom.free()
 	# the slimes on their own for twenty seconds: none leaves the ground or gets stuck
@@ -516,7 +515,7 @@ func _ready() -> void:
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
 	expect(clean_ground.get_used_cells().is_empty() and clean_water.get_used_cells().is_empty() \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
-		and clean.owl_points.size() == 6, "the working scene is clean, with the owl points raised where they can be found")
+		and clean.owl_points.size() == 1, "the working scene is clean, with the one template owl point waiting above the map")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
 	expect(sky.texture != null and clean.get_node("Палитра").get_child_count() >= 20, "and its graphics are assigned, with a palette to build from")
 	clean.queue_free()

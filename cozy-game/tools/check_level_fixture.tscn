@@ -947,7 +947,6 @@ script = ExtResource("s_owl_point")
 lesson_id = "колючки"
 lines = "Колючие лозы! Пешком не пройти, но внизу есть лаз.\nShift — и кувырком вперёд! Так же пролезешь в низкие норы."
 trigger_radius = 280.0
-skill_hint = "roll"
 
 [node name="СовунУступ" type="Marker2D" parent="Уровень/ТочкиСовуна"]
 position = Vector2(1350, 450)
@@ -964,7 +963,6 @@ script = ExtResource("s_owl_point")
 lesson_id = "дым"
 lines = "Дым забвения. Хвост его не берёт, ему страшен только свет.\nНажми E. Потом свет набирается заново — следи за жёлтой полоской."
 trigger_radius = 280.0
-skill_hint = "light"
 
 [node name="СовунФинал" type="Marker2D" parent="Уровень/ТочкиСовуна"]
 position = Vector2(9680, 450)

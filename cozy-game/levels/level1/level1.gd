@@ -318,59 +318,14 @@ func _point_lesson() -> Dictionary:
 		var words: Array = point.hint_lines()
 		if words.is_empty():
 			continue
-		if Talents.LIST.has(point.skill_hint) and not talents.has(point.skill_hint):
-			var skill: String = point.skill_hint
-			var cost: int = Talents.LIST[skill].cost
-			var reminder := "Нажми I и открой «%s» — это %d осколка." % [Talents.LIST[skill].name, cost]
-			if talents.stars < cost:
-				reminder += " Осколков пока мало. Поищи их позади."
-			words.insert(words.size() - 1 if words.size() > 1 else 1, reminder)
 		return {"id": point.lesson_id, "lines": words, "at": point.position + point.owl_offset}
 	return {}
 
-# What the owl wants to say here: {id, lines, limit} (or "at" for a point), or nothing.
+# What the owl wants to say here: the nearest placed OwlPoint she has not told
+# yet, or nothing. She only ever says what is written in the points themselves —
+# the game never adds lines of its own.
 func _lesson() -> Dictionary:
-	if not owl_points.is_empty():
-		return _point_lesson()
-	var x := hero.position.x
-	if not told.has("start"):
-		return {"id": "start", "lines": [
-			"Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.",
-			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.",
-			"Глубже в лесу Древо научит тебя второму прыжку. Ух-ху!"]}
-	if not told.has("blot"):
-		for enemy in blots:
-			var ahead := enemy.position.x - x
-			if enemy.alive() and ahead > 0.0 and ahead < 250.0:
-				return {"id": "blot", "limit": enemy.position.x - 70.0, "lines": [
-					"Клякса забвения! Ударь её хвостом: J или клик. Трёх раз хватит."]}
-	for wall in walls:
-		var id: String = wall.kind
-		if told.has(id) or wall.gone or x > wall.position.x or wall.position.x - x > 300.0:
-			continue
-		var skill := "roll" if id == "колючки" else "light"
-		var cost: int = Talents.LIST[skill].cost
-		var lines: Array = ["Колючие лозы! Пешком не пройти, но внизу есть лаз."] if id == "колючки" \
-			else ["Дым забвения. Хвост его не берёт, ему страшен только свет."]
-		if not talents.has(skill):
-			lines.append("Нажми I и открой «%s» — это %d осколка." % [Talents.LIST[skill].name, cost])
-			if talents.stars < cost:
-				lines.append("Осколков пока мало. Поищи их позади.")
-		lines.append("Shift — и кувырком вперёд! Так же пролезешь в низкие норы." if id == "колючки"
-			else "Нажми E. Потом свет набирается заново — следи за жёлтой полоской.")
-		return {"id": id, "limit": wall.position.x - wall.half_width - 40.0, "lines": lines}
-	if not told.has("ledge"):
-		for islet in islets:
-			var ahead: float = islet.position.x - islet.half_width - x
-			if islet.grab and ahead > 0.0 and ahead < 200.0:
-				return {"id": "ledge", "limit": islet.position.x - islet.half_width - 30.0, "lines": [
-					"Высоко! Прыгни у самого края, лицом к нему, — и зацепишься.",
-					"Потом Пробел или W — подтянуться, S — отпустить."]}
-	if not told.has("end") and x > length - 330.0:
-		return {"id": "end", "lines": [
-			"Умница! Здесь тропа пока обрывается.",
-			"Лозы и новые таланты ждут тебя на следующем острове. Ух-ху!"]}
-	return {}
+	return _point_lesson()
 
 func _teach() -> void:
 	if hero.mode != "" or absf(hero.momentum) > 1.0:

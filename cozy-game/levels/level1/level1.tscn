@@ -331,14 +331,6 @@ script = ExtResource("p_obst_s")
 kind = "дым"
 half_width = 34.0
 
-[node name="ПалитраСова" type="Marker2D" parent="Палитра"]
-position = Vector2(5980, 450)
-gizmo_extents = 96.0
-script = ExtResource("p_owl_s")
-lesson_id = "palette_example"
-lines = "Пример подсказки Совуна.\nПеретащи меня в группу «ТочкиСовуна» уровня."
-trigger_radius = 200.0
-
 [node name="ПалитраДерево" type="Sprite2D" parent="Палитра"]
 position = Vector2(6300, 450)
 texture = ExtResource("p_tree_t")
@@ -411,48 +403,5 @@ position = Vector2(350, 140)
 gizmo_extents = 150.0
 script = ExtResource("p_owl_s")
 lesson_id = "start"
-lines = "Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.\nA и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.\nГлубже в лесу Древо научит тебя второму прыжку."
-trigger_radius = 260.0
-skill_hint = "double"
-
-[node name="СовунКлякса" type="Marker2D" parent="Уровень/ТочкиСовуна"]
-position = Vector2(770, 140)
-gizmo_extents = 150.0
-script = ExtResource("p_owl_s")
-lesson_id = "blot"
-lines = "Клякса забвения! Ударь её хвостом: J или клик. Трёх раз хватит."
-trigger_radius = 260.0
-
-[node name="СовунКолючки" type="Marker2D" parent="Уровень/ТочкиСовуна"]
-position = Vector2(1190, 140)
-gizmo_extents = 150.0
-script = ExtResource("p_owl_s")
-lesson_id = "колючки"
-lines = "Колючие лозы! Пешком не пройти, но внизу есть лаз.\nShift — и кувырком вперёд! Так же пролезешь в низкие норы."
-trigger_radius = 280.0
-skill_hint = "roll"
-
-[node name="СовунУступ" type="Marker2D" parent="Уровень/ТочкиСовуна"]
-position = Vector2(1610, 140)
-gizmo_extents = 150.0
-script = ExtResource("p_owl_s")
-lesson_id = "ledge"
-lines = "Высоко! Прыгни у самого края, лицом к нему, — и зацепишься.\nПотом Пробел или W — подтянуться, S — отпустить."
-trigger_radius = 260.0
-
-[node name="СовунДым" type="Marker2D" parent="Уровень/ТочкиСовуна"]
-position = Vector2(2030, 140)
-gizmo_extents = 150.0
-script = ExtResource("p_owl_s")
-lesson_id = "дым"
-lines = "Дым забвения. Хвост его не берёт, ему страшен только свет.\nНажми E. Потом свет набирается заново — следи за жёлтой полоской."
-trigger_radius = 280.0
-skill_hint = "light"
-
-[node name="СовунФинал" type="Marker2D" parent="Уровень/ТочкиСовуна"]
-position = Vector2(2450, 140)
-gizmo_extents = 150.0
-script = ExtResource("p_owl_s")
-lesson_id = "end"
-lines = "Умница! Здесь тропа пока обрывается.\nЛозы и новые таланты ждут тебя на следующем острове. Ух-ху!"
+lines = "Ух-ху! Привет, Луми!"
 trigger_radius = 260.0

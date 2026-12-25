@@ -12,7 +12,6 @@ extends Marker2D
 		trigger_radius = value
 		queue_redraw()
 @export var active := true             # switch a hint off without deleting the point
-@export var skill_hint := ""           # "roll", "double" or "light": adds the "open it with I and stars" reminder
 @export var owl_offset := Vector2.ZERO # small shift of the owl from the marker itself
 
 var _owl_tex: Texture2D
