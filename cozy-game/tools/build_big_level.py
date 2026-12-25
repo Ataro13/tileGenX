@@ -214,12 +214,14 @@ def build():
     wrect(626, 641, 15, 25)      # bridge pit 2
 
     # ---- towers: ground -> row10 -> row6 -> row2, by slopes, mushrooms and vines
-    for x0, x1 in [(350, 375), (466, 490), (600, 640)]:
+    # row-10 terraces sit on the west banks (solid to the ground); the floors above are
+    # thin floating slabs, so the bridges pass underneath the tower stacks
+    for x0, x1 in [(350, 360), (466, 490), (600, 625)]:
         grect(x0, x1, 10, 13)
     for x0, x1 in [(362, 390), (476, 516), (616, 642), (732, 758)]:
-        grect(x0, x1, 6, 9)
+        grect(x0, x1, 6, 7)
     for x0, x1 in [(376, 430), (520, 562), (650, 688), (746, 772)]:
-        grect(x0, x1, 2, 5)
+        grect(x0, x1, 2, 3)
     for base in (346, 462, 596):  # grass ramps up to the row-10 terraces
         grect(base, base + 3, 11, 20)
         for i in range(4):
@@ -326,7 +328,7 @@ def build():
     # grass everywhere the eye lands: ground, terraces, canopy, cave mouths
     grass_surfaces = [(313, 360, 14), (377, 430, 14), (438, 505, 14), (510, 545, 18), (550, 625, 14),
                       (642, 664, 14), (671, 689, 14), (690, 745, 10), (746, 749, 14), (756, 789, 14),
-                      (350, 375, 10), (466, 490, 10), (600, 640, 10), (362, 390, 6), (476, 516, 6),
+                      (350, 360, 10), (466, 490, 10), (600, 625, 10), (362, 390, 6), (476, 516, 6),
                       (616, 642, 6), (732, 758, 6), (376, 430, 2), (520, 562, 2), (650, 688, 2), (746, 772, 2)]
     gi = 0
     for x0, x1, row in grass_surfaces:
@@ -387,7 +389,7 @@ def build():
            script="horizontal_vine", props=[("half_width", "92.0"), ("grab", "false")])
 
     # mushroom trampolines: (cell, surface row) — the cap top is 98 px above the ground it stands on
-    for i, (cell, row) in enumerate([(343, 14), (368, 10), (382, 6), (482, 10), (496, 6), (622, 10), (632, 6),
+    for i, (cell, row) in enumerate([(343, 14), (355, 10), (382, 6), (482, 10), (496, 6), (622, 10), (632, 6),
                                      (738, 10), (748, 6), (192, -16), (188, -26), (480, -16), (482, -26),
                                      (688, -20), (692, -26), (441, 36), (566, 36), (420, 28)], 1):
         sprite("Уровень/Уступы", f"Гриб{i}", "mushroom_trampoline", (cx(cell), top(row) - 98), (-72, -12),
@@ -416,7 +418,7 @@ def build():
         star_spots += [(cx(x0 + 6), top(-26) - 48), (cx(x1 - 6), top(-26) - 48)]
     for x0, x1 in [(178, 205), (468, 495), (668, 695)]:
         star_spots.append((cx((x0 + x1) // 2), top(-30) - 48))
-    for x0, x1, row in [(350, 375, 10), (476, 516, 6), (520, 562, 2), (616, 642, 6), (650, 688, 2), (732, 758, 6), (746, 772, 2)]:
+    for x0, x1, row in [(350, 360, 10), (476, 516, 6), (520, 562, 2), (616, 642, 6), (650, 688, 2), (732, 758, 6), (746, 772, 2)]:
         star_spots.append((cx((x0 + x1) // 2), top(row) - 48))
     for cell in range(330, 790, 29):
         star_spots.append((cx(cell), 410))
