@@ -409,23 +409,75 @@ func _ready() -> void:
 	expect(moved_scene.hero.position == Vector2(600, 450), "she starts where the start marker is")
 	moved_scene.queue_free()
 
-	# the new things on the real scene: the bridge is walkable, the mushroom launches her,
-	# the horizontal vine carries her over the pit and the spikes really hurt
+	# the new things, built by hand on the clean scene: the bridge is walkable, the
+	# mushroom launches her, the horizontal vine carries her and the spikes really hurt
 	var gear: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	var ledges: Node = gear.get_node("Уровень/Уступы")
+	var bridge := Sprite2D.new()
+	bridge.name = "МостТест"
+	bridge.set_script(load("res://levels/level1/world/wood_bridge.gd"))
+	bridge.texture = load("res://levels/level1/world/wood_bridge.png")
+	bridge.centered = false
+	bridge.offset = Vector2(-320, -30)
+	bridge.scale = Vector2(0.8, 0.8)
+	bridge.position = Vector2(11792, 450)
+	bridge.set("half_width", 240.0)
+	bridge.set("grab", false)
+	ledges.add_child(bridge)
+	var pad := Sprite2D.new()
+	pad.name = "ГрибТест"
+	pad.set_script(load("res://levels/level1/world/mushroom_trampoline.gd"))
+	pad.texture = load("res://levels/level1/world/mushroom_trampoline.png")
+	pad.centered = false
+	pad.offset = Vector2(-58, -10)
+	pad.position = Vector2(10992, 364)
+	pad.set("half_width", 50.0)
+	ledges.add_child(pad)
+	var hvine := Sprite2D.new()
+	hvine.name = "ЛианаТест"
+	hvine.set_script(load("res://levels/level1/world/horizontal_vine.gd"))
+	hvine.texture = load("res://levels/level1/world/horizontal_vine.png")
+	hvine.centered = false
+	hvine.offset = Vector2(-256, -14)
+	hvine.scale = Vector2(0.44, 0.44)
+	hvine.position = Vector2(13840, 446)
+	hvine.set("half_width", 100.0)
+	hvine.set("grab", false)
+	ledges.add_child(hvine)
+	var shaft := Sprite2D.new()
+	shaft.name = "ЛианаВертикальТест"
+	shaft.set_script(load("res://levels/level1/world/vine.gd"))
+	shaft.texture = load("res://levels/level1/world/vine.png")
+	shaft.centered = false
+	shaft.offset = Vector2(-20, 0)
+	shaft.position = Vector2(12368, 194)
+	shaft.set("length", 256.0)
+	ledges.add_child(shaft)
+	var spike_pad := Sprite2D.new()
+	spike_pad.name = "ШипыТест"
+	spike_pad.set_script(load("res://levels/level1/world/wood_spikes.gd"))
+	spike_pad.texture = load("res://levels/level1/world/wood_spikes.png")
+	spike_pad.centered = false
+	spike_pad.offset = Vector2(-88, -46)
+	spike_pad.position = Vector2(13008, 450)
+	spike_pad.set("half_width", 78.0)
+	gear.get_node("Уровень/Преграды").add_child(spike_pad)
+	var far_owl := Marker2D.new()
+	far_owl.name = "СовунТест"
+	far_owl.set_script(load("res://levels/level1/owl_point.gd"))
+	far_owl.position = Vector2(-5000, 450)
+	far_owl.set("lesson_id", "gear_test")
+	gear.get_node("Уровень/ТочкиСовуна").add_child(far_owl)
 	add_child(gear)
 	gear.set_physics_process(false)
-	for point in gear.owl_points:
-		gear.told[point.lesson_id] = true
+	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
+		and gear.islets.size() == 2, "the new things are collected by the level")
 	var gear_hero: Node2D = gear.hero
-	expect(gear.length == 25280.0 and gear.stars.size() == 107 and gear.blots.size() == 16, "the big level is built in the working scene")
-	expect(gear.vines.size() == 13 and gear.spikes.size() == 4 and gear.bouncers.size() == 18, "vines, spikes and mushroom trampolines are in")
-	var bridge: Node2D = gear.get_node("Уровень/Уступы/Мост1")
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
 	gear_hero.mode = ""
 	gear.tick(1.0 / 60, 1.0, false, false, false)
 	expect(gear_hero.position.x > bridge.position.x - 120.0 and gear_hero.position.y == bridge.position.y, "the wooden bridge carries her")
-	var pad: Node2D = gear.bouncers[0]
 	gear_hero.position = Vector2(pad.position.x, pad.position.y + 30.0)
 	gear_hero.fall_speed = 200.0
 	gear_hero.mode = ""
@@ -434,21 +486,18 @@ func _ready() -> void:
 	for n in 30:
 		gear.tick(1.0 / 60, 0.0, false, false, false)
 	expect(gear_hero.position.y < pad.position.y - 200.0, "and high enough for the terraces")
-	var hvine: Node2D = gear.get_node("Уровень/Уступы/ЛианаШахта")
 	gear_hero.position = Vector2(hvine.position.x, hvine.position.y)
 	gear_hero.fall_speed = 0.0
 	gear_hero.mode = ""
 	for n in 12:
 		gear.tick(1.0 / 60, 1.0, false, false, false)
 	expect(gear_hero.position.y == hvine.position.y and gear_hero.position.x > hvine.position.x, "the horizontal vine carries her")
-	var spike_pad: Node2D = gear.spikes[0]
 	var health_before: int = gear.health
 	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
 	gear_hero.fall_speed = 0.0
 	gear_hero.mode = ""
 	gear.tick(1.0 / 60, 0.0, false, false, false)
 	expect(gear.health < health_before, "the wooden spikes hurt")
-	var shaft: Node2D = gear.vines[1]
 	gear_hero.position = Vector2(shaft.position.x, 400.0)
 	gear_hero.fall_speed = 0.0
 	gear_hero.mode = ""
@@ -457,12 +506,17 @@ func _ready() -> void:
 	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
 	expect(gear_hero.mode == "climb", "a vertical vine lifts her to the canopy")
 	gear.queue_free()
-	# the starter strip is kept as a check fixture
-	var fixture: Node2D = load("res://tools/check_level_fixture.tscn").instantiate()
-	add_child(fixture)
-	fixture.set_physics_process(false)
-	var fixture_ground: TileMapLayer = fixture.get_node("Уровень/Земля")
-	expect(fixture.length == 10016.0 and not fixture_ground.get_used_cells().is_empty(), "the starter strip stays a check fixture")
-	fixture.queue_free()
+	# the working scene itself: clean and empty, but the graphics are already assigned
+	var clean: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	add_child(clean)
+	clean.set_physics_process(false)
+	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
+	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
+	expect(clean_ground.get_used_cells().is_empty() and clean_water.get_used_cells().is_empty() \
+		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
+		and clean.owl_points.is_empty(), "the working scene is clean and empty")
+	var sky: Sprite2D = clean.get_node("Небо/Картинка")
+	expect(sky.texture != null and clean.get_node("Палитра").get_child_count() >= 20, "and its graphics are assigned, with a palette to build from")
+	clean.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

@@ -44,17 +44,17 @@ def rgb(text):
 
 
 PAD = 32                       # how much of the neighbourhood is looked at
-OUTLINE = rgb("1d1020")
-SOIL = {"line": OUTLINE, "lit": rgb("b07a4c"), "rim": rgb("8a5a3c"), "shade": rgb("3a2230"),
-        "near": rgb("6b4234"), "deep": rgb("523231"), "speck": rgb("80523a"), "pit": rgb("45292d")}
-CAVE = {"line": rgb("17101f"), "lit": rgb("5a5078"), "rim": rgb("453c60"), "shade": rgb("211a30"),
-        "near": rgb("332c49"), "deep": rgb("2b253e"), "speck": rgb("3a3252"), "pit": rgb("251f36")}
-TURF = [rgb("e4f57a"), rgb("a6dc4e"), rgb("6cb944"), rgb("41914a"), rgb("2a6648")]
-ICE = [rgb("f4ffff"), rgb("bdeef6"), rgb("72c8e0"), rgb("3f8fbc"), rgb("2a628f")]
-ROCK_TURF = [rgb("d6cbb8"), rgb("ab9c86"), rgb("77685c"), rgb("554942"), rgb("3d3535")]
-MOSS = [rgb("8fbf6a"), rgb("5f9c4c"), rgb("3d7045"), rgb("274e42"), rgb("18342f")]
+OUTLINE = rgb("2b1d18")
+SOIL = {"line": OUTLINE, "lit": rgb("d3a872"), "rim": rgb("ab7f56"), "shade": rgb("6b4633"),
+        "near": rgb("8f6547"), "deep": rgb("7a563e"), "speck": rgb("a17a58"), "pit": rgb("63422f")}
+CAVE = {"line": rgb("1e2733"), "lit": rgb("93a5bd"), "rim": rgb("6b7d95"), "shade": rgb("3c4c63"),
+        "near": rgb("55677f"), "deep": rgb("485a70"), "speck": rgb("61748c"), "pit": rgb("334153")}
+TURF = [rgb("cfe08a"), rgb("9cc46a"), rgb("6fae4e"), rgb("4c8438"), rgb("33582e")]
+ICE = [rgb("f4fbff"), rgb("c2e9f4"), rgb("7fc2dc"), rgb("4a93ba"), rgb("33688f")]
+ROCK_TURF = [rgb("e2d6bf"), rgb("bba98e"), rgb("8a7663"), rgb("64544a"), rgb("493d38")]
+MOSS = [rgb("a9cb8b"), rgb("81b064"), rgb("5c8749"), rgb("40663a"), rgb("2c4b2c")]
 # wet summer grass on a slippery slope: deep green with dew, so it reads apart from the dry grass slopes
-SUMMER_SLIDE = [rgb("e8f7c9"), rgb("9ed36d"), rgb("55a84e"), rgb("2f7a42"), rgb("1c4d34")]
+SUMMER_SLIDE = [rgb("e2f0b4"), rgb("abd37a"), rgb("66a857"), rgb("3e7f44"), rgb("275536")]
 STRATA = [0, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0]
 
 OFFSETS = sorted(((dx, dy) for dx in range(-14, 15) for dy in range(-14, 15) if 0 < dx * dx + dy * dy <= 196),
@@ -86,7 +86,7 @@ def rounded(solid, radius=6):
 WALL_L = [0, 0, 0, 1, 1, 1, 2, 2, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 2, 2, 2, 1, 1, 0, 0, 0, 1, 1, 0]
 WALL_R = WALL_L[11:] + WALL_L[:11]
 UNDER = [0, 1, 1, 3, 2, 1, 0, 0, 1, 4, 3, 1, 1, 0, 0, 0, 2, 3, 2, 1, 0, 0, 1, 1, 5, 3, 1, 0, 0, 1, 2, 1]
-TURF_DEPTH = [8, 9, 10, 11, 10, 9, 8, 8, 9, 10, 12, 13, 11, 9, 8, 7, 8, 9, 10, 10, 9, 8, 9, 11, 12, 11, 9, 8, 7, 8, 8, 8]
+TURF_DEPTH = [10, 11, 12, 13, 12, 11, 10, 10, 11, 12, 14, 15, 13, 11, 10, 9, 10, 11, 12, 12, 11, 10, 10, 13, 13, 10, 9, 10, 10, 10, 10, 10]
 
 
 def ragged(solid):
@@ -115,9 +115,9 @@ PEBBLES = [
     ["...ooooo...", ".oolllmmoo.", "ollmmmmmmdo", "olmmmmmdddo", "ommmmddddo.", ".oodddddo..", "...oooooo.."],
     [".oo.", "olmo", "omdo", ".oo."],
 ]
-STONE = {"o": rgb("2a1a27"), "l": rgb("b3a0a0"), "m": rgb("877480"), "d": rgb("5d4c62")}
-CLAY = {"o": rgb("2a1a27"), "l": rgb("c28a58"), "m": rgb("9a6642"), "d": rgb("704536")}
-CAVE_ROCK = {"o": rgb("1b1428"), "l": rgb("5a5078"), "m": rgb("443b60"), "d": rgb("362e4f")}
+STONE = {"o": rgb("33241f"), "l": rgb("c9b096"), "m": rgb("a3896f"), "d": rgb("7d6650")}
+CLAY = {"o": rgb("33241f"), "l": rgb("d29a5f"), "m": rgb("a97146"), "d": rgb("7d5136")}
+CAVE_ROCK = {"o": rgb("1e2733"), "l": rgb("8b9bb4"), "m": rgb("64768f"), "d": rgb("4a5a70")}
 ROOT = ["oo.............", "obboo.......oo.", ".oobbboo..oobbo", "....oobbbbbboo.", "......ooobbo...", ".........obbo..", "..........oo..."]
 FERN = ["......g......", "..g...g...g..", "...g..g..g...", ".gg.g.g.g.gg.", "...ggggggg...", "..g..ggg..g..", ".....ggg....."]
 CRYSTAL = ["....o.....", "...olo....", "...olmo...", ".o.olmo...", "olooolmo.o", "olmoolmooo", "olmoolmolo", "oooooooooo"]
@@ -142,10 +142,10 @@ def details(a, mask, variant, cave):
     rng = np.random.default_rng(500 + variant)
     if cave:
         if variant >= 25:
-            stamp(a, mask, 11, 10, CRACK, {"o": rgb("17101f"), "b": rgb("5a5078")})
+            stamp(a, mask, 11, 10, CRACK, {"o": rgb("1e2733"), "b": rgb("8b9bb4")})
             stamp(a, mask, 4, 20, PEBBLES[3], CAVE_ROCK)
         elif variant % 8 == 5:
-            stamp(a, mask, 9, 20, FERN, {"g": rgb("2f6a66")})
+            stamp(a, mask, 9, 20, FERN, {"g": rgb("4d8a74")})
         elif variant % 8 == 7:
             stamp(a, mask, 11, 19, CRYSTAL, {"o": rgb("1e4a68"), "l": rgb("b8f4ee"), "m": rgb("56b4c4")})
         elif variant % 8:
@@ -156,7 +156,7 @@ def details(a, mask, variant, cave):
         if variant % 12:
             stamp(a, mask, int(rng.integers(3, 25)), int(rng.integers(3, 25)), PEBBLES[3], CLAY)
     elif variant % 12 in (5, 9):
-        stamp(a, mask, int(rng.integers(3, 14)), int(rng.integers(6, 18)), ROOT, {"o": rgb("2a1a27"), "b": rgb("9a6642")})
+        stamp(a, mask, int(rng.integers(3, 14)), int(rng.integers(6, 18)), ROOT, {"o": rgb("33241f"), "b": rgb("9a6642")})
     else:
         shape = PEBBLES[(variant * 5) % 3]
         x, y = int(rng.integers(2, 30 - len(shape[0]))), int(rng.integers(2, 30 - len(shape)))
@@ -274,9 +274,9 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False, tur
         fill(grass & (gd <= 1.2) & ((x % 8) == 5), turf[1])
         a[inside & grass & (gd <= 1.2) & np.isin(x % 16, (3, 12))] = 0
         if not cave and turf is TURF and variant % 4 == 1:
-            stamp(a, inside & grass, 5, 1, FLOWER_TOP, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "g": rgb("2a6648")})
+            stamp(a, inside & grass, 5, 1, FLOWER_TOP, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "g": rgb("3f7a3c")})
         elif not cave and turf is TURF and variant % 4 == 3:
-            stamp(a, inside & grass, 20, 2, FLOWER_TOP, {"w": rgb("ffb7d9"), "y": rgb("fff3b0"), "g": rgb("2a6648")})
+            stamp(a, inside & grass, 20, 2, FLOWER_TOP, {"w": rgb("ffb7d9"), "y": rgb("fff3b0"), "g": rgb("3f7a3c")})
     if surface_only:
         keep = (gy < 0) & (gd <= np.array(TURF_DEPTH)[x] + 3.5) & inside
         a[~keep] = 0
@@ -351,10 +351,10 @@ def ledge_tile(kind, part):
         d.rectangle((x0, y0, x1, y1), fill=rgb(colour) + (255,))
     for x, y, w in ((4, 4, 7), (19, 7, 8), (25, 3, 4), (9, 8, 3)):
         d.line((x, y, x + w, y), fill=rgb("7a4a30") + (255,))
-    d.line((15, 1, 15, 10), fill=rgb("3a2230") + (255,))
+    d.line((15, 1, 15, 10), fill=rgb("6b4633") + (255,))
     d.line((16, 2, 16, 9), fill=rgb("d09a5c") + (255,))
     for x in (12, 19):
-        d.point((x, 3), fill=rgb("1d1020") + (255,))
+        d.point((x, 3), fill=rgb("2b1d18") + (255,))
         d.point((x, 2), fill=rgb("f4d090") + (255,))
     if part != 1:
         end = x0 if part == 0 else x1
@@ -374,10 +374,10 @@ def water_frame(surface, frame, frames=8):
     a = np.zeros((T, T, 4), np.uint8)
     drift = np.round(2 * np.sin(turn * ((x2 + frame * 4) / T)) + np.sin(turn * (y2 / T)))
     depth_y = y2 + drift
-    a[...] = (16, 66, 108, 238)
-    a[depth_y < 26] = (24, 96, 140, 238)
-    a[depth_y < 17] = (36, 128, 166, 238)
-    a[depth_y < 9] = (58, 158, 192, 238)
+    a[...] = (20, 74, 116, 238)
+    a[depth_y < 26] = (28, 104, 148, 238)
+    a[depth_y < 17] = (40, 134, 172, 238)
+    a[depth_y < 9] = (64, 156, 186, 238)
 
     def put(px, py, colour):
         a[py % T, px % T] = colour
@@ -388,8 +388,8 @@ def water_frame(surface, frame, frames=8):
             cx = (gx * 8 + frame * 2 + (gy % 2) * 4) % T
             cy = gy * 8 + 4 + ((frame + gx) % 3)
             for dx, dy in ((0, 0), (1, 0), (0, 1)):
-                put(cx + dx, cy + dy, (122, 214, 226, 242))
-            put(cx - 1, cy + 1, (88, 184, 206, 240))
+                put(cx + dx, cy + dy, (108, 198, 212, 242))
+            put(cx - 1, cy + 1, (84, 176, 200, 240))
             put(cx + 2, cy + 1, (70, 164, 190, 238))
     # long light dashes that slide along
     for row, length in ((9, 6), (18, 8), (26, 5)):
@@ -404,9 +404,9 @@ def water_frame(surface, frame, frames=8):
             put(sx + dx, sy + dy, (235, 252, 250, 255))
     if surface:
         wave = 7 + np.round(2 * np.sin(turn * (x2 / T + frame / frames)) + np.sin(turn * (2 * x2 / T - frame / frames)))
-        a[y < wave + 16] = (44, 128, 164, 240)
-        a[y < wave + 9] = (82, 178, 200, 245)
-        a[y < wave + 4] = (150, 220, 230, 250)
+        a[y < wave + 16] = (48, 132, 168, 240)
+        a[y < wave + 9] = (82, 172, 196, 245)
+        a[y < wave + 4] = (146, 210, 222, 250)
         foam = (y >= wave) & (y < wave + 2) & (((x + frame * 2) % 8) < 5)
         a[foam] = (240, 252, 250, 255)
         foam_low = (y >= wave + 3) & (y < wave + 5) & (((x - frame * 3) % 16) < 4)
@@ -420,7 +420,7 @@ def water_frame(surface, frame, frames=8):
             by = (26 - frame * 2 - i * 13) % 29
             for dx, dy in ((0, 0), (1, 0), (2, 0), (0, 1), (2, 1), (0, 2), (1, 2), (2, 2)):
                 put(bx + dx, by + dy, (190, 238, 242, 250))
-            put(bx + 1, by + 1, (36, 128, 166, 238))
+            put(bx + 1, by + 1, (40, 134, 172, 238))
     return Image.fromarray(a)
 
 
@@ -460,12 +460,12 @@ def atlas():
     # hand-painted extras for the Tiles tab: tufts, flowers, mushrooms, roots, stalactites,
     # a single rock and a 2x2 rock chunk whose four corners meet
     extras = [
-        ("tuft", decor_tile(TUFT, {"g": rgb("a6dc4e")}, 7, 16)),
-        ("flowers_a", decor_tile(FLOWERS, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "p": rgb("ffb7d9"), "g": rgb("41914a")}, 6, 14)),
-        ("flowers_b", decor_tile(FLOWERS, {"w": rgb("bdeef6"), "y": rgb("fff3b0"), "p": rgb("c4b5fd"), "g": rgb("6cb944")}, 6, 14)),
-        ("mushrooms", decor_tile(MUSHROOMS, {"r": rgb("e0556a"), "w": rgb("fff1dc"), "s": rgb("f4e3c2")}, 8, 15)),
-        ("roots", decor_tile(HANGING_ROOTS, {"o": rgb("2a1a27"), "b": rgb("9a6642")}, 8, 0)),
-        ("stalactites", decor_tile(STALACTITES, {"o": rgb("17101f"), "m": rgb("5a5078"), "d": rgb("362e4f")}, 8, 0)),
+        ("tuft", decor_tile(TUFT, {"g": rgb("7fb35a")}, 7, 16)),
+        ("flowers_a", decor_tile(FLOWERS, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "p": rgb("ffb7d9"), "g": rgb("4c8438")}, 6, 14)),
+        ("flowers_b", decor_tile(FLOWERS, {"w": rgb("bdeef6"), "y": rgb("fff3b0"), "p": rgb("c4b5fd"), "g": rgb("6fae4e")}, 6, 14)),
+        ("mushrooms", decor_tile(MUSHROOMS, {"r": rgb("c96a4a"), "w": rgb("fff1dc"), "s": rgb("f4e3c2")}, 8, 15)),
+        ("roots", decor_tile(HANGING_ROOTS, {"o": rgb("33241f"), "b": rgb("9a6642")}, 8, 0)),
+        ("stalactites", decor_tile(STALACTITES, {"o": rgb("1e2733"), "m": rgb("64768f"), "d": rgb("485a70")}, 8, 0)),
         ("rock_single", wall_tile(0, 16)),
         ("rock_tl", wall_tile(E | S | SE, 17)),
         ("rock_tr", wall_tile(W | S | SW, 18)),

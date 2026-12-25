@@ -18,7 +18,7 @@ import build_training as tr
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "source" / "world"
 OUT = ROOT / "levels" / "level1" / "world"
-INK = (24, 12, 32, 255)
+INK = (43, 29, 24, 255)
 
 
 def cut(name, height=0, width=0, box=None):
@@ -99,58 +99,75 @@ def cave(width=1400, height=470):
     return lv.pixels(out, (width // 2, height // 2), 96).resize((width, height), Image.Resampling.NEAREST)
 
 
-def wood_spikes(w=224, h=72):
-    """A bed of sharpened wooden stakes on a log: a floor hazard to jump, bridge or vine over."""
+def wood_spikes(w=176, h=52):
+    """A low bed of sharpened stakes in a half-buried log: a floor hazard, about knee-high."""
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse((10, h - 12, w - 10, h - 2), fill=(20, 12, 28, 70))
-    light, mid, dark = (196, 132, 74, 255), (150, 94, 48, 255), (96, 58, 34, 255)
+    d.ellipse((14, h - 9, w - 14, h - 1), fill=(20, 12, 28, 60))
+    light, mid, dark = (190, 158, 112, 255), (138, 102, 66, 255), (92, 64, 40, 255)
     for i in range(7):
-        cx = 28 + i * 28
-        lean = (-4, 3, -2, 4, -3, 2, -4)[i]
-        tip = 8 + (i * 5) % 11
-        base_l, base_r = cx - 10, cx + 10
-        d.polygon([(base_l, 54), (cx + lean, tip), (base_r, 54)], fill=mid, outline=INK)
-        d.polygon([(cx - 6, 52), (cx + lean, tip + 3), (cx + lean + 3, 52)], fill=light)
-        d.line((cx + 5, 52, cx + lean + 3, tip + 8), fill=dark, width=4)
-        d.line((cx - 8, 44, cx - 5, 30), fill=(222, 166, 96, 255), width=3)
-    d.rounded_rectangle((8, 48, w - 8, 66), 8, fill=mid, outline=INK, width=3)
-    d.rectangle((14, 53, w - 14, 56), fill=dark)
-    d.rectangle((14, 60, w - 14, 62), fill=light)
-    for x in (34, 86, 138, 190):
-        d.rounded_rectangle((x, 45, x + 12, 68), 3, fill=(214, 176, 96, 255), outline=INK, width=2)
-        d.line((x + 3, 50, x + 3, 64), fill=(160, 116, 58, 255), width=2)
-    for x in (12, w - 16):
-        d.ellipse((x, 50, x + 10, 64), fill=(222, 178, 112, 255), outline=INK, width=2)
-        d.ellipse((x + 3, 55, x + 7, 59), fill=dark)
+        cx = 20 + i * 23
+        lean = (-3, 2, -2, 3, -3, 2, -2)[i]
+        tip = 9 + (i * 4) % 9
+        d.polygon([(cx - 8, 42), (cx + lean, tip), (cx + 8, 42)], fill=mid, outline=INK)
+        d.polygon([(cx - 4, 40), (cx + lean, tip + 3), (cx + lean + 3, 40)], fill=light)
+        d.line((cx + 4, 40, cx + lean + 2, tip + 7), fill=dark, width=3)
+    d.rounded_rectangle((4, 36, w - 4, 50), 7, fill=(104, 72, 46, 255), outline=INK, width=3)
+    d.rectangle((10, 39, w - 10, 41), fill=(150, 112, 72, 255))
+    for x in (30, w - 38):
+        d.rounded_rectangle((x, 33, x + 8, 52), 3, fill=(205, 172, 116, 255), outline=INK, width=2)
+        d.line((x + 4, 36, x + 4, 50), fill=(160, 124, 76, 255), width=2)
+    for x in (8, w - 14):
+        d.ellipse((x, 37, x + 9, 50), fill=(196, 162, 110, 255), outline=INK, width=2)
+        d.ellipse((x + 3, 42, x + 6, 47), fill=dark)
+    for x, y in ((52, 35), (84, 33), (124, 35)):      # moss creeping on the log
+        d.ellipse((x, y, x + 10, y + 5), fill=(110, 160, 84, 255))
     return im
 
 
-def mushroom_trampoline(w=144, h=120):
-    """A springy toadstool: land on the cap and she bounces. The node sits on the cap top."""
+def mushroom_trampoline(w=116, h=96):
+    """A springy toadstool: land on the cap and she bounces. The node sits on the cap top (y=10)."""
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse((18, h - 12, w - 18, h - 2), fill=(20, 12, 28, 70))
-    cream, shade = (250, 232, 190, 255), (214, 178, 132, 255)
-    d.polygon([(48, 48), (96, 48), (104, 112), (40, 112)], fill=cream, outline=INK)
-    d.polygon([(88, 50), (98, 80), (102, 112), (84, 112)], fill=shade)
-    for y in (68, 86, 102):
-        d.arc((52, y - 18, 96, y + 10), 15, 165, fill=(196, 152, 96, 255), width=3)
-    red, lite = (232, 72, 84, 255), (255, 150, 104, 255)
-    d.ellipse((6, 14, w - 6, 80), fill=(250, 214, 150, 255))
-    d.pieslice((6, 14, w - 6, 80), 180, 360, fill=red)
-    d.arc((6, 14, w - 6, 80), 180, 360, fill=INK, width=3)
-    d.arc((6, 14, w - 6, 80), 0, 180, fill=INK, width=3)
-    for x0 in range(18, w - 18, 10):
-        d.line((x0, 56, x0 + 3, 70), fill=(214, 170, 108, 255), width=2)
-    d.arc((22, 14, 78, 44), 190, 300, fill=lite, width=6)
-    for x, y, r in ((42, 28, 9), (78, 20, 7), (108, 32, 10), (62, 42, 6), (122, 46, 6)):
-        d.ellipse((x - r, y - r // 2, x + r, y + r // 2), fill=(255, 244, 214, 255))
-    d.line((8, 44, 4, 58, 14, 64), fill=INK, width=3)
-    d.line((136, 44, 140, 58, 130, 64), fill=INK, width=3)
-    for x, y in ((24, 112), (116, 112), (36, 108), (104, 108)):
-        d.line((x, y, x - 5, y - 12), fill=(92, 168, 52, 255), width=3)
-        d.line((x + 4, y, x + 6, y - 10), fill=(166, 220, 72, 255), width=3)
+    d.ellipse((16, h - 10, w - 16, h - 2), fill=(20, 12, 28, 60))
+    cream, shade = (246, 226, 182, 255), (214, 182, 130, 255)
+    d.polygon([(44, 50), (72, 50), (78, 90), (38, 90)], fill=cream, outline=INK)
+    d.polygon([(66, 52), (74, 74), (77, 90), (64, 90)], fill=shade)
+    for y in (64, 76):
+        d.arc((48, y - 12, 72, y + 8), 15, 165, fill=(196, 158, 104, 255), width=3)
+    cap, lite = (201, 106, 74, 255), (232, 150, 102, 255)
+    d.ellipse((4, 10, w - 4, 58), fill=(232, 196, 150, 255), outline=INK)   # gill underside
+    d.pieslice((4, 10, w - 4, 58), 180, 360, fill=cap)
+    d.arc((4, 10, w - 4, 58), 180, 360, fill=INK, width=3)
+    for x0 in range(24, w - 16, 9):                                          # short gill strokes
+        d.line((x0, 50, x0 + 2, 58), fill=(196, 152, 96, 255), width=2)
+    d.arc((18, 12, 66, 36), 195, 305, fill=lite, width=6)                    # soft sheen
+    for x, y, r in ((36, 26, 8), (68, 19, 6), (92, 30, 8), (52, 38, 5), (102, 42, 5)):
+        d.ellipse((x - r, y - r // 2, x + r, y + r // 2), fill=(250, 232, 190, 255))
+    # little root flare where the stem meets the ground
+    d.ellipse((32, 84, 84, 94), fill=cream, outline=INK)
+    return im
+
+
+def vine(w=40, h=302):
+    """A hanging vine drawn as a repeating knot pattern: stretch it with scale.y and it stays leafy."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    dark, mid, lite = (40, 94, 52, 255), (84, 150, 66, 255), (140, 196, 96, 255)
+    for colour, width in ((INK, 11), (dark, 7), (mid, 4)):
+        pts = [(w // 2 + round(3 * ((y // 19) % 2) - 1), y) for y in range(0, h, 19)]
+        d.line(pts, fill=colour, width=width, joint="curve")
+    for k, y in enumerate(range(18, h - 6, 38)):
+        side = 1 if k % 2 == 0 else -1
+        cx = w // 2 + side * 8
+        leaf = lite if k % 4 in (0, 1) else mid
+        d.polygon([(cx, y), (cx + side * 14, y + 6), (cx + side * 15, y + 16), (cx + side * 4, y + 18)], fill=leaf, outline=INK)
+        d.line((cx, y + 3, cx + side * 12, y + 11), fill=dark, width=2)
+        if k % 2:
+            xa, xb = sorted((cx - side * 13, cx + side * 3))
+            d.arc((xa, y + 12, xb, y + 30), 300 if side > 0 else 120, 480 if side > 0 else 300, fill=mid, width=3)
+        d.ellipse((w // 2 - 4, y + 14, w // 2 + 4, y + 24), fill=mid, outline=INK)
+    d.ellipse((w // 2 - 9, -4, w // 2 + 9, 12), fill=dark, outline=INK)
     return im
 
 
@@ -159,18 +176,18 @@ def horizontal_vine(w=512, h=64):
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     pts = [(x, 18 + round(7 * (1 - (2 * x / w - 1) ** 2) + 2 * ((x // 37) % 2))) for x in range(0, w + 1, 16)]
-    for colour, width, dy in ((INK, 15, 2), ((24, 74, 48, 255), 11, 0), ((74, 168, 72, 255), 6, -2)):
+    for colour, width, dy in ((INK, 15, 2), ((40, 94, 52, 255), 11, 0), ((110, 178, 84, 255), 6, -2)):
         d.line([(x, y + dy) for x, y in pts], fill=colour, width=width, joint="curve")
     for x in range(28, w, 44):
         y = 18 + round(7 * (1 - (2 * x / w - 1) ** 2))
-        leaf = (52, 166, 62, 255) if (x // 44) % 2 else (122, 205, 72, 255)
+        leaf = (70, 150, 66, 255) if (x // 44) % 2 else (110, 178, 84, 255)
         d.polygon([(x, y + 4), (x - 16, y + 20), (x - 5, y + 30), (x + 12, y + 18)], fill=leaf, outline=INK)
-        d.line((x, y + 5, x - 6, y + 27), fill=(24, 74, 48, 255), width=2)
+        d.line((x, y + 5, x - 6, y + 27), fill=(40, 94, 52, 255), width=2)
         if x % 88 == 28:
-            d.arc((x + 8, y + 14, x + 34, y + 40), 90, 330, fill=(74, 168, 72, 255), width=4)
+            d.arc((x + 8, y + 14, x + 34, y + 40), 90, 330, fill=(84, 150, 66, 255), width=4)
     for x in (10, w - 14):
-        d.ellipse((x - 8, 6, x + 14, 28), fill=(54, 124, 58, 255), outline=INK, width=3)
-        d.arc((x - 3, 10, x + 9, 22), 180, 330, fill=(168, 230, 92, 255), width=3)
+        d.ellipse((x - 8, 6, x + 14, 28), fill=(70, 138, 62, 255), outline=INK, width=3)
+        d.arc((x - 3, 10, x + 9, 22), 180, 330, fill=(150, 205, 105, 255), width=3)
     return im
 
 
@@ -217,7 +234,7 @@ def torch(frames=8, fw=72, fh=144):
             hpx, wpx = tall * scale, 17 * scale
             pts = [(cx - wpx, base), (cx - wpx * .92, base - hpx * .38), (cx - wpx * .48, base - hpx * .72), (cx + sway + wpx * .1, base - hpx), (cx + wpx * .52, base - hpx * .68), (cx + wpx * .9, base - hpx * .34), (cx + wpx, base)]
             d.polygon(pts, fill=colour, outline=INK if scale == 1.0 else None)
-        d.polygon([(22, 62), (50, 62), (44, 80), (28, 80)], fill=(72, 52, 66, 255), outline=INK)
+        d.polygon([(22, 62), (50, 62), (44, 80), (28, 80)], fill=(80, 62, 52, 255), outline=INK)
         d.rectangle((28, 66, 44, 70), fill=(214, 176, 96, 255))
         d.polygon([(32, 78), (40, 78), (46, 132), (26, 132)], fill=(122, 74, 40, 255), outline=INK)
         d.line((36, 86, 38 + sway // 2, 124), fill=(196, 132, 74, 255), width=4)
@@ -229,9 +246,9 @@ def torch(frames=8, fw=72, fh=144):
 
 def pictures():
     OUT.mkdir(parents=True, exist_ok=True)
-    vine = cut("vine", width=40)
+    vine_img = vine()
     art = {"waterfall": waterfall(), "cave": cave(), "wood": cut("wood", width=170),
-           "vine": vine, "boulder": cut("boulder", width=116), "stump": cut("stump", width=112),
+           "vine": vine_img, "boulder": cut("boulder", width=116), "stump": cut("stump", width=112),
            "mushrooms": cut("mushrooms", height=124, box=(.27, 0, .69, .83)),
            "wood_spikes": wood_spikes(), "mushroom_trampoline": mushroom_trampoline(),
            "horizontal_vine": horizontal_vine(), "wood_bridge": wood_bridge(), "torch": torch()}

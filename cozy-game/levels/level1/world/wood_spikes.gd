@@ -4,5 +4,5 @@
 class_name WoodSpikes
 extends Sprite2D
 
-@export var half_width := 100.0     # how far left and right the tips reach
-@export var damage_height := 34.0   # feet higher than this over the ground are safe
+@export var half_width := 78.0     # how far left and right the tips reach
+@export var damage_height := 24.0   # feet higher than this over the ground are safe
