@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=52 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
@@ -25,6 +25,8 @@
 [ext_resource type="Script" path="res://levels/level1/world/mushroom_trampoline.gd" id="p_bounce_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/wood_spikes.png" id="p_spikes_t"]
 [ext_resource type="Script" path="res://levels/level1/world/wood_spikes.gd" id="p_spikes_s"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/spikes_stone.png" id="p_spikes_stone_t"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/spikes_crystal.png" id="p_spikes_crystal_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/torch.png" id="p_torch_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/grass_tuft.png" id="p_grass_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies.png" id="p_butter_t"]
@@ -258,9 +260,9 @@ half_width = 46.0
 position = Vector2(2780, 450)
 texture = ExtResource("p_spikes_t")
 centered = false
-offset = Vector2(-88, -46)
+offset = Vector2(-88, -47)
 script = ExtResource("p_spikes_s")
-half_width = 78.0
+half_width = 64.0
 damage_height = 24.0
 
 [node name="ПалитраФакел" type="Sprite2D" parent="Палитра"]
@@ -401,6 +403,24 @@ position = Vector2(9100, 450)
 texture = ExtResource("p_flowers_t")
 centered = false
 offset = Vector2(-72, -72)
+
+[node name="ПалитраШипыКамень" type="Sprite2D" parent="Палитра"]
+position = Vector2(9420, 450)
+texture = ExtResource("p_spikes_stone_t")
+centered = false
+offset = Vector2(-88, -47)
+script = ExtResource("p_spikes_s")
+half_width = 64.0
+damage_height = 24.0
+
+[node name="ПалитраШипыКристалл" type="Sprite2D" parent="Палитра"]
+position = Vector2(9740, 450)
+texture = ExtResource("p_spikes_crystal_t")
+centered = false
+offset = Vector2(-88, -47)
+script = ExtResource("p_spikes_s")
+half_width = 64.0
+damage_height = 24.0
 
 [node name="Старт" type="Marker2D" parent="."]
 position = Vector2(262, 450)
