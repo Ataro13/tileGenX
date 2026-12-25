@@ -158,6 +158,22 @@ func _ready() -> void:
 	expect(hero.position.x > x + 90 and hero.player.current_animation == "run", "Lumi runs")
 	await run.call(60, 0.0, true)
 	expect(hero.position.y == 450.0, "she jumps and lands")
+	# a second press while she is in the air
+	var ground_y := hero.position.y
+	show.tick(1.0 / 60, 0.0, true, false, false)
+	var first_top := ground_y
+	for n in 18:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+		first_top = minf(first_top, hero.position.y)
+	show.tick(1.0 / 60, 0.0, true, false, false)
+	var second_top := first_top
+	for n in 18:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+		second_top = minf(second_top, hero.position.y)
+	expect(second_top < first_top - 40.0, "she jumps once more in the air")
+	for n in 90:
+		show.tick(1.0 / 60, 0.0, false, false, false)
+	expect(hero.position.y == ground_y, "and comes down again")
 
 	# a hill: up its side and down again, feet on the ground all the way
 	put.call(880.0)

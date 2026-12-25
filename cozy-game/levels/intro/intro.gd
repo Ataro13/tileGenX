@@ -30,6 +30,7 @@ var keys_down := {}
 @onready var hammock: Sprite2D = $Гамак
 
 func _ready() -> void:
+	Screen.apply()
 	camera.position = Vector2(480, 270)
 	add_child(camera)
 	camera.make_current()

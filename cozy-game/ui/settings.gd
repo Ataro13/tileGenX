@@ -6,6 +6,7 @@ const FILE := "user://settings.cfg"
 
 static var music := 1.0          # 0 .. 1
 static var sfx := 1.0
+static var screen := 2            # which way the window is sized
 static var loaded := false
 
 static func setup() -> void:
@@ -19,6 +20,8 @@ static func setup() -> void:
 		if file.load(FILE) == OK:
 			music = file.get_value("sound", "music", 1.0)
 			sfx = file.get_value("sound", "sfx", 1.0)
+		screen = file.get_value("display", "screen", 2)
+		Screen.mode = screen
 	apply()
 
 static func apply() -> void:
@@ -31,4 +34,5 @@ static func save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("sound", "music", music)
 	file.set_value("sound", "sfx", sfx)
+	file.set_value("display", "screen", Screen.mode)
 	file.save(FILE)

@@ -2,7 +2,7 @@
 class_name SkillBar
 extends Control
 
-const SLOTS := [["tail", "J"], ["roll", "Shift"], ["light", "E"], ["tree", "I"]]
+const SLOTS := [["tail", "J"], ["roll", "Shift"], ["double", "Space"], ["light", "E"], ["tree", "I"]]
 
 var talents: Talents
 var slots := {}
@@ -46,7 +46,7 @@ func _init(owned: Talents) -> void:
 		box.content_margin_left = 6
 		box.content_margin_right = 6
 		cap.add_theme_stylebox_override("normal", box)
-		cap.position = Vector2(26 - (22 if SLOTS[i][1] == "Shift" else 9), 45)
+		cap.position = Vector2(26 - (22 if SLOTS[i][1] in ["Shift", "Space"] else 9), 45)
 		slot.add_child(cap)
 		slots[id] = slot
 	refresh()
@@ -55,7 +55,7 @@ func _place(i: int) -> Vector2:
 	return Vector2(12 + i * 60 + (14 if SLOTS[i][0] == "tree" else 0), 466)
 
 func is_locked(id: String) -> bool:
-	return id != "tree" and not talents.has(id)
+	return id != "tree" and id != "double" and not talents.has(id)
 
 func refresh() -> void:
 	for id in slots:

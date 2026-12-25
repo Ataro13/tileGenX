@@ -22,6 +22,8 @@ var hurt_time := 0.0        # still reeling from a hit
 var dead := false
 var can_roll := true
 var can_skill := true
+var can_double := true          # a second jump while she is already in the air
+var air_jumps := 0              # extra jumps used since she left the ground
 
 # climbing: the level fills these with its islets and vines
 var islets: Array = []
@@ -84,12 +86,14 @@ func revive() -> void:
 	dead = false
 	hurt_time = 0.0
 	fall_speed = 0.0
+	air_jumps = 0
 	_interrupt()
 	_play("idle")
 	queue_redraw()
 
 func _interrupt() -> void:
 	using_skill = false
+	air_jumps = 0
 	attacking = false
 	rolling = false
 	mode = ""
@@ -114,7 +118,8 @@ func _fall(delta: float) -> void:
 	if position.y >= floor_y and fall_speed >= 0.0:
 		if map != null:
 			position.y = floor_y
-			fall_speed = 0.0
+		fall_speed = 0.0
+		air_jumps = 0
 		return
 	fall_speed = minf(900.0, fall_speed + gravity * delta)
 	var next := position.y + fall_speed * delta
@@ -127,6 +132,7 @@ func _fall(delta: float) -> void:
 	position.y = next if fall_speed < 0.0 else minf(floor_y, next)
 	if position.y >= floor_y and fall_speed >= 0.0:
 		fall_speed = 0.0
+		air_jumps = 0
 		did.emit("land")
 
 # walks sideways, stopped by walls; on the ground she follows the slope
@@ -227,10 +233,13 @@ func step(delta: float, axis: float, jump: bool, skill: bool, attack := false, r
 	else:
 		move(axis * speed * delta)
 	grounded = position.y >= floor_y and fall_speed >= 0.0
-	if jump and grounded:
-		fall_speed = -jump_speed
+	# the ground jump, and one more while she is already flying
+	if jump and (grounded or can_double and air_jumps < 1):
+		var from_ground := grounded
+		fall_speed = -jump_speed * (1.0 if from_ground else 0.95)
 		position.y -= 1.0
 		grounded = false
+		air_jumps += 0 if from_ground else 1
 		did.emit("jump")
 	if not grounded:
 		_fall(delta)
@@ -282,6 +291,7 @@ func _pull(delta: float) -> void:
 		mode = ""
 		floor_y = pull_to.y
 		fall_speed = 0.0
+		air_jumps = 0
 		_play("idle")
 
 func _catch_vine(climb: float) -> bool:
@@ -324,6 +334,7 @@ func _climb(delta: float, axis: float, jump: bool, climb: float) -> void:
 		position.y = vine.position.y
 		floor_y = position.y
 		mode = ""
+		air_jumps = 0
 		grab_wait = 0.25
 		player.speed_scale = 1.0
 		_play("idle")

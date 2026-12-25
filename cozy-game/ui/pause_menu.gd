@@ -10,6 +10,7 @@ var root := Control.new()
 var box := VBoxContainer.new()
 var title := Label.new()
 var note := Label.new()
+var screen_button: Button
 var page := ""
 var buttons: Array[Button] = []
 
@@ -111,6 +112,7 @@ func show_page(name: String) -> void:
 			_slider("Громкость звуков", Settings.sfx, func(v: float):
 				Settings.sfx = v
 				Settings.apply())
+			screen_button = _button("Экран: %s" % Screen.MODES[Screen.mode], _screen)
 			_button("Назад", back)
 		"save", "load":
 			title.text = "Сохранить" if name == "save" else "Загрузить"
@@ -136,6 +138,12 @@ func close() -> void:
 	visible = false
 	get_tree().paused = false
 	closed.emit()
+
+func _screen() -> void:
+	Screen.mode = (Screen.mode + 1) % Screen.MODES.size()
+	Screen.apply()
+	Settings.save()
+	screen_button.text = "Экран: %s" % Screen.MODES[Screen.mode]
 
 func back() -> void:
 	if page == "main":

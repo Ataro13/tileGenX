@@ -90,7 +90,7 @@ func _ready() -> void:
 	camera.make_current()
 	add_child(hud)
 	help.position = Vector2(528, 514)
-	help.text = "A/D — бег · Пробел — прыжок · W/S — уступы · Esc — меню"
+	help.text = "A/D — бег · Пробел — прыжок, в воздухе — ещё раз · W/S — уступы · Esc — меню"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	hud.add_child(help)
@@ -285,7 +285,8 @@ func _lesson() -> Dictionary:
 	if not told.has("start"):
 		return {"id": "start", "lines": [
 			"Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.",
-			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо."]}
+			"A и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.",
+			"Пробел в воздухе — второй прыжок, выше первого."]}
 	if not told.has("blot"):
 		for enemy in blots:
 			var ahead := enemy.position.x - x
