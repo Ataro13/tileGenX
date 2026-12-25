@@ -3,6 +3,7 @@
 # will say it (blank lines are skipped in the game, so they are skipped here).
 extends EditorProperty
 
+var target: Object        # the OwlPoint being edited (handed over by the inspector plugin)
 var _edit: TextEdit
 var _preview: Label
 var _syncing := false
@@ -32,10 +33,9 @@ func _init() -> void:
 	box.add_child(_preview)
 
 func update_property() -> void:
-	var obj := get_object()
-	if obj == null:
+	if target == null:
 		return
-	var value: String = obj.get("lines")
+	var value: String = target.get("lines")
 	if _edit.text != value and not _edit.has_focus():
 		_syncing = true
 		_edit.text = value
