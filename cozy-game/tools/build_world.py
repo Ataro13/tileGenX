@@ -2,7 +2,7 @@
 """Pictures of wooden platforms, rocks, mushrooms and the vine (vines are for level 2).
 
 Note: the bridge, trampoline mushroom, both vines, the torch, grass, flowers,
-butterflies and all spike variants are NO LONGER drawn here --
+butterflies, all spike variants and the wooden beam are NO LONGER drawn here --
 tools/build_pixel_candidates.py builds them from source/pixel_candidates/.
 Running this script overwrites those textures with its old procedural
 versions; run build_pixel_candidates.py after.

@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=54 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
@@ -27,6 +27,8 @@
 [ext_resource type="Script" path="res://levels/level1/world/wood_spikes.gd" id="p_spikes_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/spikes_stone.png" id="p_spikes_stone_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/spikes_crystal.png" id="p_spikes_crystal_t"]
+[ext_resource type="Texture2D" path="res://levels/level1/world/wood_beam.png" id="p_beam_t"]
+[ext_resource type="Script" path="res://levels/level1/world/wood_beam.gd" id="p_beam_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/torch.png" id="p_torch_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/grass_tuft.png" id="p_grass_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies.png" id="p_butter_t"]
@@ -421,6 +423,15 @@ offset = Vector2(-88, -47)
 script = ExtResource("p_spikes_s")
 half_width = 64.0
 damage_height = 24.0
+
+[node name="ПалитраБалка" type="Sprite2D" parent="Палитра"]
+position = Vector2(10060, 450)
+texture = ExtResource("p_beam_t")
+centered = false
+offset = Vector2(-120, -5)
+script = ExtResource("p_beam_s")
+half_width = 112.0
+grab = true
 
 [node name="Старт" type="Marker2D" parent="."]
 position = Vector2(262, 450)

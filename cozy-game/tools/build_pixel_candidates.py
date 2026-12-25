@@ -186,6 +186,7 @@ def main():
         ("spikes_wood.png", WORLD / "wood_spikes.png", (176, 52), "bottom"),
         ("spikes_stone.png", WORLD / "spikes_stone.png", (176, 52), "bottom"),
         ("spikes_crystal.png", WORLD / "spikes_crystal.png", (176, 52), "bottom"),
+        ("beam_a.png", WORLD / "wood_beam.png", (240, 56), "bottom"),
     ]
     for src, dst, size, valign in jobs:
         im = fitted(src[:-4], size, valign)
