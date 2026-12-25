@@ -89,10 +89,11 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	add_child(hud)
-	help.position = Vector2(528, 514)
 	help.text = "A/D — бег · Пробел — прыжок, в воздухе — ещё раз · W/S — уступы · Esc — меню"
 	help.add_theme_font_size_override("font_size", 13)
 	help.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	# the hint hugs the lower right corner, however long the words are
+	help.position = Vector2(940.0 - help.get_minimum_size().x, 514)
 	hud.add_child(help)
 	fade.color = Color(0.03, 0.02, 0.08, 0.0)
 	fade.size = Vector2(960, 540)
