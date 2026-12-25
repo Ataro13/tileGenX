@@ -516,7 +516,7 @@ func _ready() -> void:
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
 	expect(clean_ground.get_used_cells().is_empty() and clean_water.get_used_cells().is_empty() \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
-		and clean.owl_points.is_empty(), "the working scene is clean and empty")
+		and clean.owl_points.size() == 1, "the working scene is clean, with the start owl point waiting")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
 	expect(sky.texture != null and clean.get_node("Палитра").get_child_count() >= 20, "and its graphics are assigned, with a palette to build from")
 	clean.queue_free()

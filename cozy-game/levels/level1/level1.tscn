@@ -333,7 +333,7 @@ half_width = 34.0
 
 [node name="ПалитраСова" type="Marker2D" parent="Палитра"]
 position = Vector2(5980, 450)
-gizmo_extents = 24.0
+gizmo_extents = 48.0
 script = ExtResource("p_owl_s")
 lesson_id = "palette_example"
 lines = "Пример подсказки Совуна.\nПеретащи меня в группу «ТочкиСовуна» уровня."
@@ -405,3 +405,12 @@ offset = Vector2(-72, -72)
 [node name="Старт" type="Marker2D" parent="."]
 position = Vector2(262, 450)
 gizmo_extents = 24.0
+
+[node name="СовунСтарт" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(262, 450)
+gizmo_extents = 48.0
+script = ExtResource("p_owl_s")
+lesson_id = "start"
+lines = "Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.\nA и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.\nГлубже в лесу Древо научит тебя второму прыжку."
+trigger_radius = 260.0
+skill_hint = "double"
