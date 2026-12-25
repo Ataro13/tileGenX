@@ -22,7 +22,7 @@ static func apply() -> void:
 
 # The biggest whole multiple of the game picture that still fits the monitor
 static func fit() -> void:
-	var screen := DisplayServer.screen_get_usable_size(DisplayServer.window_get_current_screen())
+	var screen: Vector2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
 	var scale := maxi(1, mini(int(screen.x / BASE.x), int(screen.y / BASE.y)))
 	var size := Vector2i(BASE * scale)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
