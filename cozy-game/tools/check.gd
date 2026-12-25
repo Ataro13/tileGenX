@@ -412,6 +412,7 @@ func _ready() -> void:
 	# the new things, built by hand on the clean scene: the bridge is walkable, the
 	# mushroom launches her, the horizontal vine carries her and the spikes really hurt
 	var gear: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	gear.length = 25280.0          # the hand-built tests play far to the right of the clean start
 	var ledges: Node = gear.get_node("Уровень/Уступы")
 	var bridge := Sprite2D.new()
 	bridge.name = "МостТест"
@@ -503,6 +504,7 @@ func _ready() -> void:
 	gear_hero.mode = ""
 	gear_hero.grab_wait = 0.0
 	gear_hero.hurt_time = 0.0
+	gear.knock = 0.0
 	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
 	expect(gear_hero.mode == "climb", "a vertical vine lifts her to the canopy")
 	gear.queue_free()
