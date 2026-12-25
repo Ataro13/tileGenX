@@ -137,6 +137,29 @@ func _ready() -> void:
 	var source: TileSetAtlasSource = layer.tile_set.get_source(1)
 	expect(source.get_tile_animation_frames_count(Vector2i(0, 0)) == 8 and pool.get_used_cells().size() > 100, "the water is animated")
 	expect(layer.material == null and layer.tile_set.get_terrain_sets_count() == 3, "no shader, three brushes")
+	var ground_source: TileSetAtlasSource = layer.tile_set.get_source(0)
+	expect(ground_source.has_tile(Vector2i(4, 8)) and ground_source.has_tile(Vector2i(7, 9)), "second variants fill the old holes")
+	var slope_source: TileSetAtlasSource = layer.tile_set.get_source(2)
+	var shallow := false
+	for raw in slope_source.get_atlas_grid():
+		var data := slope_source.get_tile_data(Vector2i(raw), 0)
+		if data != null and data.get_custom_data("left") == 0.0 and data.get_custom_data("right") == 8.0:
+			shallow = true
+	expect(slope_source.get_tiles_count() >= 28 and shallow, "quarter, ice and rock slopes are painted")
+	expect(show.owl_points.size() >= 6, "the owl points are in the scene")
+	var custom := OwlPoint.new()
+	custom.lesson_id = "custom_test"
+	custom.lines = "Первая строка.\nВторая строка."
+	custom.skill_hint = "light"
+	custom.position = hero.position + Vector2(40, 0)
+	custom.trigger_radius = 100.0
+	show.owl_points.append(custom)
+	var lesson: Dictionary = show._lesson()
+	var words: Array = lesson.get("lines", [])
+	expect(lesson.get("id") == "custom_test" and lesson.get("at") == custom.position \
+		and words.size() == 3 and str(words[1]).begins_with("Нажми I"), "a moved owl point speaks its own hint")
+	show.owl_points.erase(custom)
+	custom.free()
 	# the slimes on their own for twenty seconds: none leaves the ground or gets stuck
 	var moved := {}
 	for n in 1200:

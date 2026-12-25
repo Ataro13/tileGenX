@@ -37,6 +37,7 @@ const DOWN_SECONDS := 2.8
 var talents := Talents.new()
 var menu := TalentMenu.new(talents)
 var owl := Owl.new()
+var owl_points: Array = []           # OwlPoint markers from the scene, left to right
 var dialog := Dialog.new()
 var skills := SkillBar.new(talents)
 var told := {}                   # things the owl has already explained
@@ -168,11 +169,14 @@ func _add_layout() -> void:
 			vines.append(node)
 		elif node is Checkpoint:
 			lanterns.append(node)
+		elif node is OwlPoint:
+			owl_points.append(node)
 		elif node is Blot:
 			node.limit_x = length - 30.0
 			blots.append(node)
 		elif node is Sprite2D and node.hframes > 1:
 			waterfalls.append(node)
+	owl_points.sort_custom(func(a, b): return a.position.x < b.position.x)
 
 func _flatten(node: Node, shift: Vector2) -> void:
 	if node == null:
@@ -280,8 +284,30 @@ func _strike(enemy: Blot, id: int, power: int) -> void:
 		rewarded[enemy] = true
 		_gain_star()
 
-# What the owl wants to say here: {id, lines, limit}, or nothing.
+# A hint from a point dragged in the editor: the owl appears exactly at the marker.
+func _point_lesson() -> Dictionary:
+	for point in owl_points:
+		if not point.active or told.has(point.lesson_id):
+			continue
+		if absf(hero.position.x - point.position.x) > point.trigger_radius:
+			continue
+		var words: Array = point.hint_lines()
+		if words.is_empty():
+			continue
+		if Talents.LIST.has(point.skill_hint) and not talents.has(point.skill_hint):
+			var skill := point.skill_hint
+			var cost: int = Talents.LIST[skill].cost
+			var reminder := "Нажми I и открой «%s» — это %d осколка." % [Talents.LIST[skill].name, cost]
+			if talents.stars < cost:
+				reminder += " Осколков пока мало. Поищи их позади."
+			words.insert(words.size() - 1 if words.size() > 1 else 1, reminder)
+		return {"id": point.lesson_id, "lines": words, "at": point.position + point.owl_offset}
+	return {}
+
+# What the owl wants to say here: {id, lines, limit} (or "at" for a point), or nothing.
 func _lesson() -> Dictionary:
+	if not owl_points.is_empty():
+		return _point_lesson()
 	var x := hero.position.x
 	if not told.has("start"):
 		return {"id": "start", "lines": [
@@ -331,10 +357,13 @@ func _teach() -> void:
 	if lesson.is_empty():
 		return
 	told[lesson.id] = true
-	var x := minf(hero.position.x + 150.0, lesson.get("limit", length - 100.0))
-	x = maxf(x, hero.position.x + 60.0)
-	var y := map.floor_at(x, hero.position.y, 80.0)
-	owl.appear(Vector2(x, y if y < LevelMap.NOTHING else hero.position.y))
+	if lesson.has("at"):
+		owl.appear(lesson["at"])
+	else:
+		var x := minf(hero.position.x + 150.0, lesson.get("limit", length - 100.0))
+		x = maxf(x, hero.position.x + 60.0)
+		var y := map.floor_at(x, hero.position.y, 80.0)
+		owl.appear(Vector2(x, y if y < LevelMap.NOTHING else hero.position.y))
 	hero.art.scale.x = 1.0
 	lesson_lines = lesson.lines
 

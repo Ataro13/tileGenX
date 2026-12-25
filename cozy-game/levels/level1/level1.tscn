@@ -1,4 +1,4 @@
-[gd_scene load_steps=35 format=3]
+[gd_scene load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/sky.png" id="t1"]
@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://levels/level1/training/star.gd" id="s_star"]
 [ext_resource type="Script" path="res://levels/level1/training/obstacle.gd" id="s_obstacle"]
 [ext_resource type="Script" path="res://levels/level1/world/checkpoint.gd" id="s_checkpoint"]
+[ext_resource type="Script" path="res://levels/level1/owl_point.gd" id="s_owl_point"]
 [ext_resource type="Script" path="res://enemies/blot.gd" id="s_blot"]
 [ext_resource type="TileSet" path="res://levels/level1/tiles/tiles.tres" id="tileset"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/falls.png" id="falls"]
@@ -885,6 +886,59 @@ script = ExtResource("s_checkpoint")
 [node name="Точка6" type="Sprite2D" parent="Уровень/Чекпоинты"]
 position = Vector2(8736, 450)
 script = ExtResource("s_checkpoint")
+
+
+[node name="ТочкиСовуна" type="Node2D" parent="Уровень"]
+
+[node name="СовунСтарт" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(420, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "start"
+lines = "Ух-ху! Проснулась, Луми? Землетрясение перевернуло весь остров.\nA и D — идти, Пробел — прыжок. Собирай осколки звёзд — ими растёт Древо.\nПробел в воздухе — второй прыжок, выше первого."
+trigger_radius = 260.0
+
+[node name="СовунКлякса" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(1720, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "blot"
+lines = "Клякса забвения! Ударь её хвостом: J или клик. Трёх раз хватит."
+trigger_radius = 260.0
+
+[node name="СовунКолючки" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(2940, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "колючки"
+lines = "Колючие лозы! Пешком не пройти, но внизу есть лаз.\nShift — и кувырком вперёд! Так же пролезешь в низкие норы."
+trigger_radius = 280.0
+skill_hint = "roll"
+
+[node name="СовунУступ" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(1350, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "ledge"
+lines = "Высоко! Прыгни у самого края, лицом к нему, — и зацепишься.\nПотом Пробел или W — подтянуться, S — отпустить."
+trigger_radius = 260.0
+
+[node name="СовунДым" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(8050, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "дым"
+lines = "Дым забвения. Хвост его не берёт, ему страшен только свет.\nНажми E. Потом свет набирается заново — следи за жёлтой полоской."
+trigger_radius = 280.0
+skill_hint = "light"
+
+[node name="СовунФинал" type="Marker2D" parent="Уровень/ТочкиСовуна"]
+position = Vector2(9680, 450)
+gizmo_extents = 24.0
+script = ExtResource("s_owl_point")
+lesson_id = "end"
+lines = "Умница! Здесь тропа пока обрывается.\nЛозы и новые таланты ждут тебя на следующем острове. Ух-ху!"
+trigger_radius = 260.0
 
 [node name="Враги" type="Node2D" parent="Уровень"]
 

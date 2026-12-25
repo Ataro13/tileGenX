@@ -51,6 +51,9 @@ CAVE = {"line": rgb("17101f"), "lit": rgb("5a5078"), "rim": rgb("453c60"), "shad
         "near": rgb("332c49"), "deep": rgb("2b253e"), "speck": rgb("3a3252"), "pit": rgb("251f36")}
 TURF = [rgb("e4f57a"), rgb("a6dc4e"), rgb("6cb944"), rgb("41914a"), rgb("2a6648")]
 ICE = [rgb("f4ffff"), rgb("bdeef6"), rgb("72c8e0"), rgb("3f8fbc"), rgb("2a628f")]
+ROCK_TURF = [rgb("d6cbb8"), rgb("ab9c86"), rgb("77685c"), rgb("554942"), rgb("3d3535")]
+MOSS = [rgb("8fbf6a"), rgb("5f9c4c"), rgb("3d7045"), rgb("274e42"), rgb("18342f")]
+STRATA = [0, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0]
 
 OFFSETS = sorted(((dx, dy) for dx in range(-14, 15) for dy in range(-14, 15) if 0 < dx * dx + dy * dy <= 196),
                  key=lambda o: (o[0] * o[0] + o[1] * o[1], abs(o[1])))
@@ -116,13 +119,30 @@ CAVE_ROCK = {"o": rgb("1b1428"), "l": rgb("5a5078"), "m": rgb("443b60"), "d": rg
 ROOT = ["oo.............", "obboo.......oo.", ".oobbboo..oobbo", "....oobbbbbboo.", "......ooobbo...", ".........obbo..", "..........oo..."]
 FERN = ["......g......", "..g...g...g..", "...g..g..g...", ".gg.g.g.g.gg.", "...ggggggg...", "..g..ggg..g..", ".....ggg....."]
 CRYSTAL = ["....o.....", "...olo....", "...olmo...", ".o.olmo...", "olooolmo.o", "olmoolmooo", "olmoolmolo", "oooooooooo"]
+CRACK = [".....o....", "....ob....", "..o.ob....", "..ob..o...", ".ob...ob..", "ob.....o..", ".o......o.", ".........o"]
+FLOWER_TOP = ["..w....", ".wyw...", "..y..g.", ".g..g..", "g...g.."]
+TUFT = ["....g.......g.....", "...g.g.....g.g....", "...g.g..g..g.g....", "..g..g..g.g..g....", "..g.g.g.g.g.g.....", ".gg.gg.gg.gg.g....", ".gggggggggggg....."]
+FLOWERS = ["....w......y........", "...wyw....y.y...p...", "....w..g.gg..pyp..p.", "..g..g..g....p..g...", ".g...gg......gg.....", "gg....g.....g......."]
+MUSHROOMS = ["....rrrr........", "..rrwwrr...rrr..", ".rwwrrrrrr.rrrr.", "rrrrrrrrrr.r...r", "...ss......ss...", "...ss......ss...", "..sss......sss.."]
+HANGING_ROOTS = ["oooooooooooooooo", "ob.b....b..b....", ".b..b...b...b...", ".b...b...b...b..", "..b...b....b....", "...b...b........"]
+STALACTITES = ["oooooooooooooooo", "ommmdoomddommmdo", ".omdo..omdo..om.", "..oo....oo...oo."]
+
+
+def decor_tile(shape, colours, x=7, y=18):
+    """A little hand-drawn picture on a transparent 32x32 tile, to paint by hand."""
+    a = np.zeros((T, T, 4), np.uint8)
+    stamp(a, np.ones((T, T), bool), x, y, shape, colours)
+    return Image.fromarray(a)
 
 
 def details(a, mask, variant, cave):
     """Stones, roots and crumbs. They stay inside the tile, so seams never cut them."""
     rng = np.random.default_rng(500 + variant)
     if cave:
-        if variant % 8 == 5:
+        if variant >= 25:
+            stamp(a, mask, 11, 10, CRACK, {"o": rgb("17101f"), "b": rgb("5a5078")})
+            stamp(a, mask, 4, 20, PEBBLES[3], CAVE_ROCK)
+        elif variant % 8 == 5:
             stamp(a, mask, 9, 20, FERN, {"g": rgb("2f6a66")})
         elif variant % 8 == 7:
             stamp(a, mask, 11, 19, CRYSTAL, {"o": rgb("1e4a68"), "l": rgb("b8f4ee"), "m": rgb("56b4c4")})
@@ -173,11 +193,11 @@ def base_soil(pal):
     return speck, pit
 
 
-def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False):
+def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False, turf_depth=1.0):
     """solid: the shape with PAD px around the tile. Returns the 32 x 32 tile at height oy."""
     pal = CAVE if cave else SOIL
     smooth = rounded(solid)
-    shape = ragged(smooth)
+    shape = smooth if cave else ragged(smooth)   # cave rock keeps clean slab edges
 
     def distances(of):
         dist = np.full(of.shape, 99.0)
@@ -209,7 +229,23 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False):
     fill(light & (d >= 11), pal["near"])
     fill(speck & ~crack, pal["speck"])
     fill(pit & ~crack, pal["pit"])
+    if not cave:
+        strata = (y + np.array(STRATA)[x]) % 14
+        fill((d >= 8) & (strata < 2), pal["pit"])
+        fill((d >= 8) & (strata == 3) & ((x % 3) == 0), pal["rim"])
+    else:
+        row = y // 11
+        joint = (x + (row % 2) * 8) % 16
+        fill((((y % 11) == 0) | (joint == 0)) & (d > 3.5), pal["pit"])
+        fill(((y % 11) == 1) & (d > 3.5), pal["rim"])
+        fill((joint == 1) & (d > 3.5), pal["shade"])
     details(a, inside & (d > 4), variant, cave)
+    under_edge = (dy > 0) & (np.abs(dy) >= np.abs(dx))
+    if cave:
+        fill(under_edge & (d <= 5) & (d > 2.5) & ((x % 11) >= 8), pal["pit"])
+    else:
+        fill(under_edge & (d <= 6) & (d > 2) & ((x % 9) == 3), pal["pit"])
+        fill(under_edge & (d <= 6) & (d > 3) & ((x % 9) == 4), pal["line"])
     # the rim: light from the upper left, shadow on the right and below
     left, right, below = (dx < 0) & (np.abs(dx) >= np.abs(dy)), (dx > 0) & (np.abs(dx) >= np.abs(dy)), dy > np.abs(dx)
     fill((d <= 4.5) & left, pal["rim"])
@@ -219,7 +255,7 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False):
     fill((d <= 6) & below, pal["shade"])
     fill((d <= 1.5), pal["line"])
     if turf:
-        depth = np.array(TURF_DEPTH)[x]
+        depth = np.array(TURF_DEPTH)[x] * turf_depth
         above = (gy < 0) & (np.abs(gy) * 1.25 >= np.abs(gx))      # air is above: grass grows here
         grass = above & (gd <= depth)
         under = above & (gd > depth) & (gd <= depth + 3.5)
@@ -235,6 +271,10 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False):
         fill(grass & (gd > depth - 1.2), turf[4])
         fill(grass & (gd <= 1.2) & ((x % 8) == 5), turf[1])
         a[inside & grass & (gd <= 1.2) & np.isin(x % 16, (3, 12))] = 0
+        if not cave and turf is TURF and variant % 4 == 1:
+            stamp(a, inside & grass, 5, 1, FLOWER_TOP, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "g": rgb("2a6648")})
+        elif not cave and turf is TURF and variant % 4 == 3:
+            stamp(a, inside & grass, 20, 2, FLOWER_TOP, {"w": rgb("ffb7d9"), "y": rgb("fff3b0"), "g": rgb("2a6648")})
     if surface_only:
         keep = (gy < 0) & (gd <= np.array(TURF_DEPTH)[x] + 3.5) & inside
         a[~keep] = 0
@@ -256,16 +296,16 @@ def ground_tile(mask, variant=0):
 
 
 def wall_tile(mask, variant=0):
-    return paint(cells_shape(mask), variant, cave=True)
+    return paint(cells_shape(mask), variant, cave=True, turf=MOSS, turf_depth=0.45)
 
 
-def slope_tile(left, right, slide):
+def slope_tile(left, right, slide, surface="grass"):
     """Two cells tall: the slope and the fringe of grass that hangs into the cell below."""
     x = np.arange(PAD * 3) - PAD
     line = np.clip(left + (right - left) * (x + .5) / T, 0, T)
     y = np.arange(PAD * 4)[:, None] - PAD
     solid = y >= np.round(line)[None, :]
-    turf = ICE if slide else TURF
+    turf = ICE if slide else (ROCK_TURF if surface == "rock" else TURF)
     im = Image.new("RGBA", (T, T * 2))
     im.paste(paint(solid, 0, turf=turf), (0, 0))
     im.paste(paint(solid, 0, turf=turf, oy=T, surface_only=True), (0, T))
@@ -313,26 +353,62 @@ def ledge_tile(kind, part):
 
 
 def water_frame(surface, frame, frames=8):
+    """Hand pixel water: wavy depth bands, caustic diamonds, dashes, sparkles and bubbles."""
     y, x = np.mgrid[0:T, 0:T]
     x2, y2 = (x // 2) * 2, (y // 2) * 2
     turn = 2 * np.pi
     a = np.zeros((T, T, 4), np.uint8)
-    a[...] = (30, 92, 134, 235)
-    ripple = np.sin(turn * (x2 / T + frame / frames) + np.sin(turn * y2 / T)) * \
-        np.sin(turn * (2 * y2 / T - frame / frames) + np.sin(turn * x2 / T))
-    a[ripple > .7] = (58, 140, 170, 235)
-    a[ripple < -.8] = (24, 74, 116, 235)
+    drift = np.round(2 * np.sin(turn * ((x2 + frame * 4) / T)) + np.sin(turn * (y2 / T)))
+    depth_y = y2 + drift
+    a[...] = (16, 66, 108, 238)
+    a[depth_y < 26] = (24, 96, 140, 238)
+    a[depth_y < 17] = (36, 128, 166, 238)
+    a[depth_y < 9] = (58, 158, 192, 238)
+
+    def put(px, py, colour):
+        a[py % T, px % T] = colour
+
+    # caustic diamonds drifting across the tile (2x2 chunky pixels, wrapping at the seams)
+    for gy in range(4):
+        for gx in range(4):
+            cx = (gx * 8 + frame * 2 + (gy % 2) * 4) % T
+            cy = gy * 8 + 4 + ((frame + gx) % 3)
+            for dx, dy in ((0, 0), (1, 0), (0, 1)):
+                put(cx + dx, cy + dy, (122, 214, 226, 242))
+            put(cx - 1, cy + 1, (88, 184, 206, 240))
+            put(cx + 2, cy + 1, (70, 164, 190, 238))
+    # long light dashes that slide along
+    for row, length in ((9, 6), (18, 8), (26, 5)):
+        start = (frame * 3 + row * 5) % T
+        for k in range(length):
+            put(start + k, row, (150, 226, 238, 245))
+            put(start + k, row + 1, (96, 190, 210, 240))
+    # sparkles only on the surface, so the depths stay calm
+    for i, (gx, gy) in enumerate((((3, 5), (19, 13), (11, 24), (26, 28)) if surface else ())):
+        sx, sy = (gx + frame * 3 + i * 5) % T, (gy + ((frame * 2 + i * 3) % 5)) % T
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            put(sx + dx, sy + dy, (235, 252, 250, 255))
     if surface:
-        wave = 6 + np.round(2 * np.sin(turn * (x2 / T + frame / frames)) + np.sin(turn * (2 * x2 / T - frame / frames)))
-        a[y < wave + 16] = (52, 136, 168, 235)
-        a[y < wave + 8] = (88, 186, 204, 235)
-        a[y < wave + 3] = (222, 252, 250, 245)
+        wave = 7 + np.round(2 * np.sin(turn * (x2 / T + frame / frames)) + np.sin(turn * (2 * x2 / T - frame / frames)))
+        a[y < wave + 16] = (44, 128, 164, 240)
+        a[y < wave + 9] = (82, 178, 200, 245)
+        a[y < wave + 4] = (150, 220, 230, 250)
+        foam = (y >= wave) & (y < wave + 2) & (((x + frame * 2) % 8) < 5)
+        a[foam] = (240, 252, 250, 255)
+        foam_low = (y >= wave + 3) & (y < wave + 5) & (((x - frame * 3) % 16) < 4)
+        a[foam_low] = (190, 234, 236, 248)
+        foam_low2 = (y >= wave + 7) & (y < wave + 8) & (((x + frame * 2) % 13) < 3)
+        a[foam_low2] = (150, 216, 224, 245)
         a[y < wave] = 0
-        a[14:16, (frame * 4 + 3) % T:(frame * 4 + 3) % T + 6] = (190, 244, 244, 245)
-    elif frame % 4 < 2:
-        sx, sy = (frame * 8 + 5) % 28, 9 + (frame // 4) * 12
-        a[sy:sy + 2, sx:sx + 2] = (220, 250, 255, 255)
+    else:
+        for i in range(2):
+            bx = (7 + i * 16 + frame * 2) % 29
+            by = (26 - frame * 2 - i * 13) % 29
+            for dx, dy in ((0, 0), (1, 0), (2, 0), (0, 1), (2, 1), (0, 2), (1, 2), (2, 2)):
+                put(bx + dx, by + dy, (190, 238, 242, 250))
+            put(bx + 1, by + 1, (36, 128, 166, 238))
     return Image.fromarray(a)
+
 
 
 def atlas():
@@ -345,6 +421,7 @@ def atlas():
             {"im": im, "name": name, "kind": kind, "mask": mask, "terrain": terrain,
              "weight": weight, "left": left, "right": right, "slide": slide, "source": 0 if into is None else 2})
 
+    corners_sides = {38, 76, 19, 137, 53, 205, 155, 127, 191, 223, 239, 0}
     for mask in BLOB:
         if mask == FULL:                                  # many fillings, picked at random
             for v in range(12):
@@ -352,10 +429,12 @@ def atlas():
         else:
             top = not mask & N and mask & E and mask & W
             for v in range(3 if top else 1):
-                add(ground_tile(mask, v), ("ground", mask, v), 0, mask)
-    holes = 12                                            # where the one-cell slopes used to be
-    for _ in range(holes):
-        add(None, ("hole",), 0)
+                add(ground_tile(mask, v), ("ground", mask, v), 0, mask,
+                    weight=0.55 if mask in corners_sides and v == 0 else 1.0)
+    # the places where the one-cell slopes used to be now hold a second hand variant
+    # of every outer corner, side and inner corner, so the autotile has a choice there too
+    for mask in (38, 76, 19, 137, 53, 205, 155, 127, 191, 223, 239, 0):
+        add(ground_tile(mask, 4), ("ground", mask, 4), 0, mask, weight=0.45)
     for kind in ("wood", "grass"):
         for part in range(3):
             add(ledge_tile(kind, part), ("ledge", kind, part), 1)
@@ -364,12 +443,47 @@ def atlas():
     for mask in BLOB:
         if mask != FULL:
             add(wall_tile(mask, 0), ("wall", mask, 0), 3, mask, terrain=2)
+    # hand-painted extras for the Tiles tab: tufts, flowers, mushrooms, roots, stalactites,
+    # a single rock and a 2x2 rock chunk whose four corners meet
+    extras = [
+        ("tuft", decor_tile(TUFT, {"g": rgb("a6dc4e")}, 7, 16)),
+        ("flowers_a", decor_tile(FLOWERS, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "p": rgb("ffb7d9"), "g": rgb("41914a")}, 6, 14)),
+        ("flowers_b", decor_tile(FLOWERS, {"w": rgb("bdeef6"), "y": rgb("fff3b0"), "p": rgb("c4b5fd"), "g": rgb("6cb944")}, 6, 14)),
+        ("mushrooms", decor_tile(MUSHROOMS, {"r": rgb("e0556a"), "w": rgb("fff1dc"), "s": rgb("f4e3c2")}, 8, 15)),
+        ("roots", decor_tile(HANGING_ROOTS, {"o": rgb("2a1a27"), "b": rgb("9a6642")}, 8, 0)),
+        ("stalactites", decor_tile(STALACTITES, {"o": rgb("17101f"), "m": rgb("5a5078"), "d": rgb("362e4f")}, 8, 0)),
+        ("rock_single", wall_tile(0, 16)),
+        ("rock_tl", wall_tile(E | S | SE, 17)),
+        ("rock_tr", wall_tile(W | S | SW, 18)),
+        ("rock_bl", wall_tile(N | E | NE, 19)),
+        ("rock_br", wall_tile(N | W | NW, 20)),
+        ("rock_cracked", wall_tile(FULL, 25)),
+        ("rock_mossy", wall_tile(FULL, 26)),
+        ("fern_patch", decor_tile(["......g......", "..g...g...g..", "...g..g..g...", ".gg.g.g.g.gg.", "...ggggggg...", "..g..ggg..g..", ".....ggg....."], {"g": rgb("2f6a66")}, 9, 14)),
+    ]
+    for name, im in extras:
+        add(im, ("extra", name), 3)
     for slide in (False, True):
         for name, left, right in SLOPES:
             # slopes count as ground for their neighbours, but autotiling never picks them
             mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
             add(slope_tile(left, right, slide), ("slope", name, slide), 0, mask, weight=0.0,
                 left=left, right=right, slide=slide, into=slopes)
+    # quarter steps for long gentle slopes, shallow ice lanes and stone (rock) slopes
+    extra_slopes = [
+        ("g_down_q1", 0, 8, False, "grass"), ("g_down_q2", 8, 16, False, "grass"),
+        ("g_down_q3", 16, 24, False, "grass"), ("g_down_q4", 24, 32, False, "grass"),
+        ("g_up_q1", 32, 24, False, "grass"), ("g_up_q2", 24, 16, False, "grass"),
+        ("g_up_q3", 16, 8, False, "grass"), ("g_up_q4", 8, 0, False, "grass"),
+        ("i_down_s", 0, 8, True, "ice"), ("i_up_s", 8, 0, True, "ice"),
+        ("i_down_m", 0, 16, True, "ice"), ("i_up_m", 16, 0, True, "ice"),
+        ("r_down45", 0, 32, False, "rock"), ("r_up45", 32, 0, False, "rock"),
+        ("r_down_h", 0, 16, False, "rock"), ("r_up_h", 32, 16, False, "rock"),
+    ]
+    for name, left, right, slide, surface in extra_slopes:
+        mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
+        add(slope_tile(left, right, slide, surface), ("slope", name, slide, surface), 0, mask, weight=0.0,
+            left=left, right=right, slide=slide, into=slopes)
     return sheet_of(tiles, T), sheet_of(slopes, T * 2), tiles + slopes
 
 
@@ -447,8 +561,14 @@ def build():
     sheet, slopes, tiles = atlas()
     sheet.save(OUT / "ground.png")
     slopes.save(OUT / "slopes.png")
-    water_sheet().save(OUT / "water.png")
+    water = water_sheet()
+    water.save(OUT / "water.png")
     (OUT / "tiles.tres").write_text(tile_set(tiles), encoding="utf-8")
+    preview = Image.new("RGBA", (512, sheet.height * 2 + slopes.height * 2 + 128 + 64))
+    preview.paste(sheet.resize((512, sheet.height * 2), Image.NEAREST), (0, 0))
+    preview.paste(slopes.resize((512, slopes.height * 2), Image.NEAREST), (0, sheet.height * 2 + 32))
+    preview.paste(water.resize((512, 128), Image.NEAREST), (0, sheet.height * 2 + slopes.height * 2 + 32))
+    preview.save(OUT / "preview.png")
     return sheet, slopes, tiles
 
 
