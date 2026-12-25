@@ -174,11 +174,15 @@ func _add_layout() -> void:
 	length = maxf(length, used.end.x * cell.x)
 	bottom = maxi(800, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
 	top = mini(0, used.position.y * cell.y)
+	# working objects are picked up wherever they were dropped -- any group,
+	# directly under the root -- except the palette samples themselves.
+	# (Blots under the root Враги are picked up separately in _ready.)
 	var collected: Array[Node] = []
-	for group_name in ["Уровень", "Декорации", "Враги"]:
-		var group := get_node_or_null(NodePath(group_name)) as Node
-		if group != null:
-			collected.append_array(group.find_children("*", "", true, false))
+	for child in get_children():
+		if child.name == &"Палитра" or child.name == &"Враги":
+			continue
+		collected.append(child)
+		collected.append_array(child.find_children("*", "", true, false))
 	for node in collected:
 		if node is TileMapLayer:
 			map.add(node)

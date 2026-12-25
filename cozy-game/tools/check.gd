@@ -472,6 +472,25 @@ func _ready() -> void:
 	beam.set("half_width", 112.0)
 	beam.set("grab", true)
 	gear.get_node("Декорации").add_child(beam)   # even in the decor group she must stand on it
+	var platform := Sprite2D.new()
+	platform.name = "ПлатформаТест"
+	platform.set_script(load("res://levels/level1/training/platform.gd"))
+	platform.texture = load("res://levels/level1/training/platform.png")
+	platform.centered = false
+	platform.offset = Vector2(-68, 0)
+	platform.position = Vector2(15200, 360)
+	platform.set("half_width", 62.0)
+	platform.set("grab", true)
+	gear.get_node("Острова").add_child(platform)   # even in a background group she must stand on it
+	var stump := Sprite2D.new()
+	stump.name = "ПеньТест"
+	stump.set_script(load("res://levels/level1/training/platform.gd"))
+	stump.texture = load("res://levels/level1/world/stump.png")
+	stump.centered = false
+	stump.offset = Vector2(-56, 0)
+	stump.position = Vector2(15800, 420)
+	stump.set("half_width", 34.0)
+	gear.add_child(stump)   # even directly under the root
 	var far_owl := Marker2D.new()
 	far_owl.name = "СовунТест"
 	far_owl.set_script(load("res://levels/level1/owl_point.gd"))
@@ -481,7 +500,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() == 3, "the new things are collected by the level")
+		and gear.islets.size() == 5, "the new things are collected by the level")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
@@ -529,6 +548,20 @@ func _ready() -> void:
 	for n in 35:
 		gear.tick(1.0 / 60, 0.0, false, false, false)
 	expect(gear_hero.mode == "" and gear_hero.position.y == beam.position.y, "and climbs onto the beam")
+	# platform and stump hold her too, wherever they were dropped
+	gear_hero.position = Vector2(platform.position.x, platform.position.y - 70.0)
+	gear_hero.fall_speed = 300.0
+	gear_hero.mode = ""
+	gear_hero.hurt_time = 0.0
+	gear.knock = 0.0
+	for n in 20:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.position.y == platform.position.y, "the platform holds her")
+	gear_hero.position = Vector2(stump.position.x, stump.position.y)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.position.y == stump.position.y, "the stump holds her")
 	var health_before: int = gear.health
 	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
 	gear_hero.fall_speed = 0.0

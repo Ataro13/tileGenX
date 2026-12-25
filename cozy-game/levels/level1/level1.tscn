@@ -381,7 +381,7 @@ offset = Vector2(-58, -64)
 position = Vector2(7900, 450)
 texture = ExtResource("p_stump_t")
 centered = false
-offset = Vector2(-56, -4)
+offset = Vector2(-56, 0)
 script = ExtResource("p_plat_s")
 half_width = 34.0
 
