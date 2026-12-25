@@ -63,7 +63,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 
 	Engine.set_meta("from_intro", true)
-	var show: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	var show: Node2D = load("res://tools/check_level_fixture.tscn").instantiate()
 	add_child(show)
 	show.set_physics_process(false)
 	var hero: Node2D = show.hero
@@ -141,11 +141,14 @@ func _ready() -> void:
 	expect(ground_source.has_tile(Vector2i(4, 8)) and ground_source.has_tile(Vector2i(7, 9)), "second variants fill the old holes")
 	var slope_source: TileSetAtlasSource = layer.tile_set.get_source(2)
 	var shallow := false
+	var slippery := 0
 	for tile_index in slope_source.get_tiles_count():
 		var data := slope_source.get_tile_data(slope_source.get_tile_id(tile_index), 0)
 		if data != null and data.get_custom_data("left") == 0.0 and data.get_custom_data("right") == 8.0:
 			shallow = true
-	expect(slope_source.get_tiles_count() >= 28 and shallow, "quarter, ice and rock slopes are painted")
+		if data != null and data.get_custom_data("slide"):
+			slippery += 1
+	expect(slope_source.get_tiles_count() >= 34 and shallow and slippery >= 16, "quarter, ice, rock and summer slopes are painted")
 	expect(show.owl_points.size() >= 6, "the owl points are in the scene")
 	var custom := OwlPoint.new()
 	custom.lesson_id = "custom_test"
@@ -347,7 +350,7 @@ func _ready() -> void:
 	show.pause.back()
 	show.pause.back()
 	expect(not get_tree().paused and not show.pause.visible, "and it closes")
-	var again: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	var again: Node2D = load("res://tools/check_level_fixture.tscn").instantiate()
 	Engine.set_meta("load", kept)
 	show.hide()
 	add_child(again)
@@ -360,7 +363,7 @@ func _ready() -> void:
 	again.queue_free()
 
 	# whatever is moved in the editor is there in the game
-	var moved_scene: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	var moved_scene: Node2D = load("res://tools/check_level_fixture.tscn").instantiate()
 	moved_scene.get_node("Острова/ОстровЛевый").position = Vector2(1234, 222)
 	moved_scene.get_node("Уровень/Уступы").position = Vector2(0, -32)
 	var first_islet: Vector2 = moved_scene.get_node("Уровень/Уступы").get_child(0).position
@@ -387,5 +390,17 @@ func _ready() -> void:
 	expect(moved_scene.islets[0].global_position == first_islet + Vector2(0, -32) and moved_scene.islets[0].position == moved_scene.islets[0].global_position, "a moved group keeps its physics")
 	expect(moved_scene.hero.position == Vector2(600, 450), "she starts where the start marker is")
 	moved_scene.queue_free()
+
+	# the working scene itself: the clean scaffold the author builds the level in
+	var clean: Node2D = load("res://levels/level1/level1.tscn").instantiate()
+	add_child(clean)
+	clean.set_physics_process(false)
+	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
+	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
+	expect(clean_ground.get_used_cells().is_empty() and clean.stars.is_empty() and clean.blots.is_empty() \
+		and clean.islets.is_empty() and clean.owl_points.is_empty(), "the working scene is clean and empty")
+	expect(not (clean.get_node("Горы") is Parallax2D) and clean.get_node("Горы").get_child_count() == 0 \
+		and clean_water.get_used_cells().is_empty(), "and its groups and layers start empty")
+	clean.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

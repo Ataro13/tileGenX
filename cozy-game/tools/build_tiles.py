@@ -53,6 +53,8 @@ TURF = [rgb("e4f57a"), rgb("a6dc4e"), rgb("6cb944"), rgb("41914a"), rgb("2a6648"
 ICE = [rgb("f4ffff"), rgb("bdeef6"), rgb("72c8e0"), rgb("3f8fbc"), rgb("2a628f")]
 ROCK_TURF = [rgb("d6cbb8"), rgb("ab9c86"), rgb("77685c"), rgb("554942"), rgb("3d3535")]
 MOSS = [rgb("8fbf6a"), rgb("5f9c4c"), rgb("3d7045"), rgb("274e42"), rgb("18342f")]
+# wet summer grass on a slippery slope: deep green with dew, so it reads apart from the dry grass slopes
+SUMMER_SLIDE = [rgb("e8f7c9"), rgb("9ed36d"), rgb("55a84e"), rgb("2f7a42"), rgb("1c4d34")]
 STRATA = [0, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0]
 
 OFFSETS = sorted(((dx, dy) for dx in range(-14, 15) for dy in range(-14, 15) if 0 < dx * dx + dy * dy <= 196),
@@ -305,16 +307,28 @@ def slope_tile(left, right, slide, surface="grass"):
     line = np.clip(left + (right - left) * (x + .5) / T, 0, T)
     y = np.arange(PAD * 4)[:, None] - PAD
     solid = y >= np.round(line)[None, :]
-    turf = ICE if slide else (ROCK_TURF if surface == "rock" else TURF)
+    if surface == "rock":
+        turf = ROCK_TURF
+    elif surface == "summer":
+        turf = SUMMER_SLIDE
+    elif slide:
+        turf = ICE
+    else:
+        turf = TURF
     im = Image.new("RGBA", (T, T * 2))
     im.paste(paint(solid, 0, turf=turf), (0, 0))
     im.paste(paint(solid, 0, turf=turf, oy=T, surface_only=True), (0, T))
-    if slide:                                                  # glints along the ice
+    if slide:                                                  # glints: on ice, dew drops on summer grass
         a = np.array(im)
+        glint = (255, 250, 214, 255) if surface == "summer" else (255, 255, 255, 255)
         for px in range(T):
             top = int(round(line[PAD + px]))
             if (px + left) % 16 < 7 and top + 5 < T * 2 and a[top + 4, px, 3]:
-                a[top + 4, px] = (255, 255, 255, 255)
+                a[top + 4, px] = glint
+            if surface == "summer" and px % 5 == 2:              # wet streaks running down the slope
+                for k in range(2, 7):
+                    if top + k < T * 2 and a[top + k, px, 3]:
+                        a[top + k, px] = (186, 232, 148, 255)
         im = Image.fromarray(a)
     return im
 
@@ -467,7 +481,7 @@ def atlas():
         for name, left, right in SLOPES:
             # slopes count as ground for their neighbours, but autotiling never picks them
             mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
-            add(slope_tile(left, right, slide), ("slope", name, slide), 0, mask, weight=0.0,
+            add(slope_tile(left, right, slide, "ice" if slide else "grass"), ("slope", name, slide), 0, mask, weight=0.0,
                 left=left, right=right, slide=slide, into=slopes)
     # quarter steps for long gentle slopes, shallow ice lanes and stone (rock) slopes
     extra_slopes = [
@@ -479,6 +493,10 @@ def atlas():
         ("i_down_m", 0, 16, True, "ice"), ("i_up_m", 16, 0, True, "ice"),
         ("r_down45", 0, 32, False, "rock"), ("r_up45", 32, 0, False, "rock"),
         ("r_down_h", 0, 16, False, "rock"), ("r_up_h", 32, 16, False, "rock"),
+        # summer slippery slopes: the same slide as the ice, in wet green grass
+        ("sum_down45", 0, 32, True, "summer"), ("sum_up45", 32, 0, True, "summer"),
+        ("sum_down_h", 0, 16, True, "summer"), ("sum_up_h", 32, 16, True, "summer"),
+        ("sum_down_q", 0, 8, True, "summer"), ("sum_up_q", 8, 0, True, "summer"),
     ]
     for name, left, right, slide, surface in extra_slopes:
         mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
@@ -569,6 +587,27 @@ def build():
     preview.paste(slopes.resize((512, slopes.height * 2), Image.NEAREST), (0, sheet.height * 2 + 32))
     preview.paste(water.resize((512, 128), Image.NEAREST), (0, sheet.height * 2 + slopes.height * 2 + 32))
     preview.save(OUT / "preview.png")
+    # the summer slopes also as loose pictures in tiles/summer/, to look at or drop on the Фон layer
+    summer = OUT / "summer"
+    summer.mkdir(exist_ok=True)
+    summer_tiles = [t for t in tiles if t["name"][0] == "slope" and len(t["name"]) > 3 and t["name"][3] == "summer"]
+    for tile in summer_tiles:
+        tile["im"].save(summer / f"{tile['name'][1]}.png")
+    strip = Image.new("RGBA", (T * len(summer_tiles), T * 2))
+    for i, tile in enumerate(summer_tiles):
+        strip.paste(tile["im"], (i * T, 0))
+    strip.save(summer / "all_summer_slopes.png")
+    puddle = Image.new("RGBA", (96, 32))
+    d = ImageDraw.Draw(puddle)
+    d.ellipse((4, 14, 92, 30), fill=rgb("2a628f") + (255,))
+    d.ellipse((10, 13, 86, 24), fill=rgb("72c8e0") + (255,))
+    d.ellipse((20, 14, 52, 19), fill=rgb("bdeef6") + (255,))
+    for x, y in ((18, 20), (48, 22), (74, 19)):
+        d.line((x, y, x + 2, y), fill=rgb("f4ffff") + (255,), width=2)
+    for x in (8, 30, 56, 82):
+        d.line((x, 16, x - 2, 8), fill=rgb("55a84e") + (255,), width=2)
+        d.line((x + 3, 16, x + 4, 9), fill=rgb("9ed36d") + (255,), width=2)
+    puddle.save(summer / "runout_puddle.png")
     return sheet, slopes, tiles
 
 
