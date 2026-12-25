@@ -1,4 +1,4 @@
-[gd_scene load_steps=49 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
@@ -28,6 +28,7 @@
 [ext_resource type="Texture2D" path="res://levels/level1/world/torch.png" id="p_torch_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/grass_tuft.png" id="p_grass_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies.png" id="p_butter_t"]
+[ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies_blue.png" id="p_butter_b_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/training/platform.png" id="p_plat_t"]
 [ext_resource type="Script" path="res://levels/level1/training/platform.gd" id="p_plat_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/training/star.png" id="p_star_t"]
@@ -221,18 +222,17 @@ tile_set = ExtResource("tileset")
 position = Vector2(1500, 450)
 texture = ExtResource("p_bridge_t")
 centered = false
-offset = Vector2(-320, -30)
-scale = Vector2(0.8, 0.8)
+offset = Vector2(-320, -94)
 script = ExtResource("p_bridge_s")
-half_width = 240.0
+half_width = 226.0
 grab = false
 
 [node name="ПалитраЛианаГориз" type="Sprite2D" parent="Палитра"]
 position = Vector2(1820, 446)
 texture = ExtResource("p_hvine_t")
 centered = false
-offset = Vector2(-256, -14)
-scale = Vector2(0.44, 0.44)
+offset = Vector2(-256, -29)
+scale = Vector2(0.75, 0.75)
 script = ExtResource("p_hvine_s")
 half_width = 100.0
 grab = false
@@ -247,12 +247,12 @@ script = ExtResource("p_vine_s")
 length = 300.0
 
 [node name="ПалитраГриб" type="Sprite2D" parent="Палитра"]
-position = Vector2(2460, 368)
+position = Vector2(2460, 356)
 texture = ExtResource("p_bounce_t")
 centered = false
-offset = Vector2(-58, -10)
+offset = Vector2(-58, -1)
 script = ExtResource("p_bounce_s")
-half_width = 50.0
+half_width = 46.0
 
 [node name="ПалитраШипы" type="Sprite2D" parent="Палитра"]
 position = Vector2(2780, 450)
@@ -267,7 +267,7 @@ damage_height = 24.0
 position = Vector2(3100, 450)
 texture = ExtResource("p_torch_t")
 centered = false
-offset = Vector2(-36, -136)
+offset = Vector2(-36, -143)
 scale = Vector2(0.85, 0.85)
 hframes = 8
 
@@ -283,7 +283,15 @@ texture = ExtResource("p_butter_t")
 centered = false
 offset = Vector2(-40, -28)
 scale = Vector2(1.2, 1.2)
-hframes = 4
+hframes = 6
+
+[node name="ПалитраБабочкаСиняя" type="Sprite2D" parent="Палитра"]
+position = Vector2(3900, 330)
+texture = ExtResource("p_butter_b_t")
+centered = false
+offset = Vector2(-40, -28)
+scale = Vector2(1.2, 1.2)
+hframes = 6
 
 [node name="ПалитраПлатформа" type="Sprite2D" parent="Палитра"]
 position = Vector2(4060, 450)

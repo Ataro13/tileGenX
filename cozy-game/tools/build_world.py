@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Pictures of wooden platforms, rocks, mushrooms and the vine (vines are for level 2).
 
+Note: the bridge, trampoline mushroom, both vines, the torch, grass, flowers and
+butterflies are NO LONGER drawn here -- tools/build_pixel_candidates.py builds
+them from source/pixel_candidates/. Running this script overwrites those
+textures with its old procedural versions; run build_pixel_candidates.py after.
+
     python3 tools/build_world.py
 
 Needs numpy and Pillow.
