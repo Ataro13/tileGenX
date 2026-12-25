@@ -418,10 +418,10 @@ func _ready() -> void:
 	bridge.set_script(load("res://levels/level1/world/wood_bridge.gd"))
 	bridge.texture = load("res://levels/level1/world/wood_bridge.png")
 	bridge.centered = false
-	bridge.offset = Vector2(-320, -30)
-	bridge.scale = Vector2(0.8, 0.8)
+	bridge.offset = Vector2(-320, -3)
+	bridge.scale = Vector2(1, 1)
 	bridge.position = Vector2(11792, 450)
-	bridge.set("half_width", 240.0)
+	bridge.set("half_width", 272.0)
 	bridge.set("grab", false)
 	ledges.add_child(bridge)
 	var pad := Sprite2D.new()
@@ -462,6 +462,16 @@ func _ready() -> void:
 	spike_pad.position = Vector2(13008, 450)
 	spike_pad.set("half_width", 78.0)
 	gear.get_node("Уровень/Преграды").add_child(spike_pad)
+	var beam := Sprite2D.new()
+	beam.name = "БалкаТест"
+	beam.set_script(load("res://levels/level1/world/wood_beam.gd"))
+	beam.texture = load("res://levels/level1/world/wood_beam.png")
+	beam.centered = false
+	beam.offset = Vector2(-120, -5)
+	beam.position = Vector2(14500, 380)
+	beam.set("half_width", 112.0)
+	beam.set("grab", true)
+	gear.get_node("Декорации").add_child(beam)   # even in the decor group she must stand on it
 	var far_owl := Marker2D.new()
 	far_owl.name = "СовунТест"
 	far_owl.set_script(load("res://levels/level1/owl_point.gd"))
@@ -471,7 +481,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() == 2, "the new things are collected by the level")
+		and gear.islets.size() == 3, "the new things are collected by the level")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
@@ -492,6 +502,33 @@ func _ready() -> void:
 	for n in 12:
 		gear.tick(1.0 / 60, 1.0, false, false, false)
 	expect(gear_hero.position.y == hvine.position.y and gear_hero.position.x > hvine.position.x, "the horizontal vine carries her")
+	# the stepped bridge carries her up from the lowest tread to the flat top
+	gear_hero.position = Vector2(bridge.position.x - 260.0, bridge.position.y + 87.0)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	gear_hero.hurt_time = 0.0
+	gear.knock = 0.0
+	for n in 60:
+		gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.position.y == bridge.position.y and gear_hero.position.x > bridge.position.x - 190.0, "the bridge steps carry her up")
+	# the beam: she lands on it, catches its edge and pulls herself up
+	gear_hero.position = Vector2(beam.position.x, beam.position.y - 80.0)
+	gear_hero.fall_speed = 300.0
+	gear_hero.mode = ""
+	gear_hero.grab_wait = 0.0
+	for n in 20:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.position.y == beam.position.y, "the beam holds her")
+	gear_hero.position = Vector2(beam.position.x - beam.get("half_width") - 14.0, beam.position.y + 90.0)
+	gear_hero.fall_speed = 50.0
+	gear_hero.mode = ""
+	gear_hero.grab_wait = 0.0
+	gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.mode == "hang", "she catches the beam edge")
+	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
+	for n in 35:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.mode == "" and gear_hero.position.y == beam.position.y, "and climbs onto the beam")
 	var health_before: int = gear.health
 	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
 	gear_hero.fall_speed = 0.0

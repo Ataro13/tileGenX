@@ -174,7 +174,12 @@ func _add_layout() -> void:
 	length = maxf(length, used.end.x * cell.x)
 	bottom = maxi(800, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
 	top = mini(0, used.position.y * cell.y)
-	for node in get_node("Уровень").find_children("*", "", true, false):
+	var collected: Array[Node] = []
+	for group_name in ["Уровень", "Декорации", "Враги"]:
+		var group := get_node_or_null(NodePath(group_name)) as Node
+		if group != null:
+			collected.append_array(group.find_children("*", "", true, false))
+	for node in collected:
 		if node is TileMapLayer:
 			map.add(node)
 		elif node is StarShard:

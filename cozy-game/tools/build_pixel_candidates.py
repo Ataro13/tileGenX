@@ -177,7 +177,7 @@ def main():
     WORLD.mkdir(parents=True, exist_ok=True)
     LAYOUT.mkdir(parents=True, exist_ok=True)
     jobs = [
-        ("bridge.png", WORLD / "wood_bridge.png", (640, 144), "center"),
+        ("bridge_steps.png", WORLD / "wood_bridge.png", (640, 144), "center"),
         ("mushroom.png", WORLD / "mushroom_trampoline.png", (116, 96), "bottom"),
         ("vine_horizontal.png", WORLD / "horizontal_vine.png", (512, 64), "center"),
         ("vine_vertical.png", WORLD / "vine.png", (40, 302), "center"),

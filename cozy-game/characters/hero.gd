@@ -107,8 +107,17 @@ func _surface() -> float:
 		return floor_y
 	var height := map.floor_at(position.x, position.y)
 	for islet in islets:
-		if absf(position.x - islet.position.x) < islet.half_width and position.y <= islet.position.y + 0.01:
-			height = minf(height, islet.position.y)
+		if absf(position.x - islet.position.x) >= islet.half_width:
+			continue
+		var top: float = islet.position.y
+		var reach := 0.01
+		if islet.has_method("surface_at"):   # stepped bridge: tread under her x, and she may step up onto it
+			top = islet.surface_at(position.x)
+			reach = 40.0
+		if top > 1.0e8:
+			continue
+		if position.y <= top + reach:
+			height = minf(height, top)
 	# rounded like position itself (32 bit), or on a slope she never "touches" it
 	return Vector2(0.0, height).y
 
