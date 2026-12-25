@@ -29,6 +29,8 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 2.0, Color(0.15, 0.1, 0.02))
 	if _owl_tex == null:
 		_owl_tex = load("res://levels/level1/training/owl.png") as Texture2D
+	draw_circle(Vector2(0, -64), 36.0, Color(gold, 0.16))
+	draw_arc(Vector2(0, -64), 36.0, 0.0, TAU, 48, Color(gold, 0.7), 2.0, true)
 	if _owl_tex != null:
 		var fw := _owl_tex.get_width() / 2
 		var fh := _owl_tex.get_height()
