@@ -491,6 +491,23 @@ func _ready() -> void:
 	stump.position = Vector2(15800, 420)
 	stump.set("half_width", 34.0)
 	gear.add_child(stump)   # even directly under the root
+	var plain_beam := Sprite2D.new()
+	plain_beam.name = "БалкаБезСкрипта"
+	plain_beam.texture = load("res://levels/level1/world/wood_beam.png")
+	plain_beam.centered = false
+	plain_beam.offset = Vector2(-120, -5)
+	plain_beam.position = Vector2(16500, 360)
+	gear.add_child(plain_beam)   # a beam picture with no script at all
+	var body := StaticBody2D.new()
+	body.name = "ТелоТест"
+	body.position = Vector2(17200, 400)
+	var shape_node := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(200, 20)
+	shape_node.shape = rect
+	shape_node.position = Vector2(0, 10)
+	body.add_child(shape_node)
+	gear.add_child(body)   # a bare physics platform, no picture at all
 	var far_owl := Marker2D.new()
 	far_owl.name = "СовунТест"
 	far_owl.set_script(load("res://levels/level1/owl_point.gd"))
@@ -500,7 +517,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() == 5, "the new things are collected by the level")
+		and gear.islets.size() == 7, "the new things are collected by the level")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
@@ -562,6 +579,19 @@ func _ready() -> void:
 	gear_hero.mode = ""
 	gear.tick(1.0 / 60, 1.0, false, false, false)
 	expect(gear_hero.position.y == stump.position.y, "the stump holds her")
+	# a beam picture without its script, and a bare StaticBody platform, hold her too
+	gear_hero.position = Vector2(plain_beam.position.x, plain_beam.position.y - 70.0)
+	gear_hero.fall_speed = 300.0
+	gear_hero.mode = ""
+	for n in 20:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.position.y == plain_beam.position.y, "a beam picture without the script still holds her")
+	gear_hero.position = Vector2(body.position.x, 320.0)
+	gear_hero.fall_speed = 300.0
+	gear_hero.mode = ""
+	for n in 20:
+		gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear_hero.position.y == 400.0, "a StaticBody platform holds her")
 	var health_before: int = gear.health
 	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
 	gear_hero.fall_speed = 0.0

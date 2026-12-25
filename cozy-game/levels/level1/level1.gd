@@ -41,6 +41,11 @@ var talents := Talents.new()
 var menu := TalentMenu.new(talents)
 var owl := Owl.new()
 var owl_points: Array = []           # OwlPoint markers from the scene, left to right
+# pictures that are walkable even when dropped in without their script
+const PLATFORM_TEXTURES := ["res://levels/level1/world/wood_beam.png", "res://levels/level1/world/wood_bridge.png",
+	"res://levels/level1/world/horizontal_vine.png", "res://levels/level1/training/platform.png",
+	"res://levels/level1/world/stump.png"]
+var _tex_span_cache := {}
 var dialog := Dialog.new()
 var skills := SkillBar.new(talents)
 var told := {}                   # things the owl has already explained
@@ -166,8 +171,10 @@ func _process(_delta: float) -> void:
 
 func _add_layout() -> void:
 	# a group dragged as a whole: hand its shift down to the things in it
-	for name in ["Уровень", "Декорации", "Враги"]:
-		_flatten(get_node_or_null(NodePath(name)), Vector2.ZERO)
+	# (everywhere except the palette samples, which must stay switched off)
+	for child in get_children():
+		if child.name != &"Палитра":
+			_flatten(child, Vector2.ZERO)
 	var ground: TileMapLayer = get_node("Уровень/Земля")
 	var used := ground.get_used_rect()
 	var cell := ground.tile_set.tile_size
@@ -178,6 +185,7 @@ func _add_layout() -> void:
 	# directly under the root -- except the palette samples themselves.
 	# (Blots under the root Враги are picked up separately in _ready.)
 	var collected: Array[Node] = []
+	var islet_nodes := {}
 	for child in get_children():
 		if child.name == &"Палитра" or child.name == &"Враги":
 			continue
@@ -190,6 +198,7 @@ func _add_layout() -> void:
 			stars.append(node)
 		elif node is Islet:
 			islets.append(node)
+			islet_nodes[node] = true
 		elif node is Obstacle:
 			walls.append(node)
 		elif node is Vine:
@@ -207,7 +216,100 @@ func _add_layout() -> void:
 			blots.append(node)
 		elif node is Sprite2D and node.hframes > 1:
 			waterfalls.append(node)
+	# Surfaces the manual movement would otherwise not see: StaticBody2D
+	# platforms hung on a picture, and platform pictures dropped in without
+	# their script. Both become ordinary islets (see _surface_proxy).
+	for node in collected:
+		if node is StaticBody2D:
+			var ancestor := node.get_parent()
+			var skip := false
+			while ancestor != null:
+				if islet_nodes.has(ancestor):
+					skip = true
+					break
+				ancestor = ancestor.get_parent()
+			if not skip:
+				for surf in _body_surfaces(node):
+					_surface_proxy(surf[0], surf[1], surf[2])
+	for node in collected:
+		if node is Sprite2D and not islet_nodes.has(node):
+			_texture_proxy(node)
 	owl_points.sort_custom(func(a, b): return a.position.x < b.position.x)
+
+# a plain islet that only exists in the hero's surface list (never drawn)
+func _surface_proxy(x: float, top: float, half: float) -> void:
+	var proxy := (load("res://levels/level1/training/platform.gd") as GDScript).new() as Islet
+	proxy.position = Vector2(x, top)
+	proxy.half_width = half
+	proxy.grab = true
+	islets.append(proxy)
+
+# [content top, content centre x, content half width] of a texture, measured once
+func _texture_span(tex: Texture2D) -> Vector3:
+	if _tex_span_cache.has(tex.resource_path):
+		return _tex_span_cache[tex.resource_path]
+	var img := tex.get_image()
+	var span := Vector3.ZERO
+	if img != null:
+		var min_x := img.get_width()
+		var min_y := img.get_height()
+		var max_x := -1
+		var max_y := -1
+		for y in img.get_height():
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.05:
+					min_x = mini(min_x, x)
+					max_x = maxi(max_x, x)
+					min_y = mini(min_y, y)
+					max_y = maxi(max_y, y)
+		if max_x >= 0:
+			span = Vector3(min_y, (min_x + max_x) / 2.0, (max_x - min_x + 1) / 2.0)
+	_tex_span_cache[tex.resource_path] = span
+	return span
+
+# a platform picture dropped in without its script still holds her, by its pixels
+func _texture_proxy(node: Sprite2D) -> void:
+	if node.texture == null or not PLATFORM_TEXTURES.has(node.texture.resource_path):
+		return
+	if not node.find_children("*", "StaticBody2D", true, false).is_empty():
+		return   # the body under it already made the surface
+	var span := _texture_span(node.texture)
+	if span.z <= 0.0:
+		return
+	if node.texture.resource_path.ends_with("horizontal_vine.png"):
+		span.x = 29.0   # the walk line is the stem, not the leaf tips
+	var draw_x := -float(node.texture.get_width()) / 2.0 if node.centered else 0.0
+	var draw_y := -float(node.texture.get_height()) / 2.0 if node.centered else 0.0
+	var center := node.global_position.x + (node.offset.x + draw_x + span.y) * node.scale.x
+	var top := node.global_position.y + (node.offset.y + draw_y + span.x) * node.scale.y
+	_surface_proxy(center, top, span.z * absf(node.scale.x))
+
+# [centre x, top, half width] of every shape of a physics body, in world space
+func _body_surfaces(body: StaticBody2D) -> Array:
+	var out := []
+	for shape_node in body.find_children("*", "CollisionShape2D", true, false):
+		var cs := shape_node as CollisionShape2D
+		if cs == null or cs.disabled or cs.shape == null:
+			continue
+		var half := Vector2.ZERO
+		if cs.shape is RectangleShape2D:
+			half = (cs.shape as RectangleShape2D).size / 2.0
+		elif cs.shape is CapsuleShape2D:
+			var cap := cs.shape as CapsuleShape2D
+			half = Vector2(cap.radius, cap.height / 2.0)
+		elif cs.shape is CircleShape2D:
+			var r := (cs.shape as CircleShape2D).radius
+			half = Vector2(r, r)
+		else:
+			continue
+		var xs: Array[float] = []
+		var ys: Array[float] = []
+		for p in [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(-half.x, half.y), Vector2(half.x, half.y)]:
+			var w: Vector2 = cs.global_transform * p
+			xs.append(w.x)
+			ys.append(w.y)
+		out.append([(xs.min() + xs.max()) / 2.0, ys.min(), (xs.max() - xs.min()) / 2.0])
+	return out
 
 func _flatten(node: Node, shift: Vector2) -> void:
 	if node == null:
