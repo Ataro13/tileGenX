@@ -295,7 +295,7 @@ func _point_lesson() -> Dictionary:
 		if words.is_empty():
 			continue
 		if Talents.LIST.has(point.skill_hint) and not talents.has(point.skill_hint):
-			var skill := point.skill_hint
+			var skill: String = point.skill_hint
 			var cost: int = Talents.LIST[skill].cost
 			var reminder := "Нажми I и открой «%s» — это %d осколка." % [Talents.LIST[skill].name, cost]
 			if talents.stars < cost:
