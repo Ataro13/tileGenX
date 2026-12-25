@@ -1,4 +1,4 @@
-[gd_scene load_steps=54 format=3]
+[gd_scene load_steps=93 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
@@ -16,9 +16,7 @@
 [ext_resource type="Texture2D" path="res://levels/level1/objects/island_right.png" id="t12"]
 [ext_resource type="Texture2D" path="res://levels/level1/objects/lumi_house.png" id="t14"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/wood_bridge.png" id="p_bridge_t"]
-[ext_resource type="Script" path="res://levels/level1/world/wood_bridge.gd" id="p_bridge_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/horizontal_vine.png" id="p_hvine_t"]
-[ext_resource type="Script" path="res://levels/level1/world/horizontal_vine.gd" id="p_hvine_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/vine.png" id="p_vine_t"]
 [ext_resource type="Script" path="res://levels/level1/world/vine.gd" id="p_vine_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/mushroom_trampoline.png" id="p_bounce_t"]
@@ -28,13 +26,11 @@
 [ext_resource type="Texture2D" path="res://levels/level1/world/spikes_stone.png" id="p_spikes_stone_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/spikes_crystal.png" id="p_spikes_crystal_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/wood_beam.png" id="p_beam_t"]
-[ext_resource type="Script" path="res://levels/level1/world/wood_beam.gd" id="p_beam_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/world/torch.png" id="p_torch_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/grass_tuft.png" id="p_grass_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies.png" id="p_butter_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/butterflies_blue.png" id="p_butter_b_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/training/platform.png" id="p_plat_t"]
-[ext_resource type="Script" path="res://levels/level1/training/platform.gd" id="p_plat_s"]
 [ext_resource type="Texture2D" path="res://levels/level1/training/star.png" id="p_star_t"]
 [ext_resource type="Script" path="res://levels/level1/training/star.gd" id="p_star_s"]
 [ext_resource type="Script" path="res://enemies/blot.gd" id="p_blot_s"]
@@ -53,6 +49,267 @@
 [ext_resource type="Texture2D" path="res://levels/level1/world/wood.png" id="p_wood_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/falls.png" id="p_falls_t"]
 [ext_resource type="Texture2D" path="res://levels/level1/layout/flowers_patch.png" id="p_flowers_t"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_flat"]
+size = Vector2(368, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s1l"]
+size = Vector2(28, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s1r"]
+size = Vector2(28, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s2l"]
+size = Vector2(32, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s2r"]
+size = Vector2(32, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s3l"]
+size = Vector2(32, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bridge_s3r"]
+size = Vector2(26, 12)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hvine"]
+size = Vector2(213, 10)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform"]
+size = Vector2(124, 10)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_stump"]
+size = Vector2(68, 10)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_beam"]
+size = Vector2(224, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch0"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(0, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch1"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(72, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch2"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(144, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch3"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(216, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch4"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(288, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch5"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(360, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch6"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(432, 0, 72, 144)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_torch7"]
+atlas = ExtResource("p_torch_t")
+region = Rect2(504, 0, 72, 144)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_torch"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_torch7")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange0"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(0, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange1"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(80, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange2"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(160, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange3"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(240, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange4"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(320, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_orange5"]
+atlas = ExtResource("p_butter_t")
+region = Rect2(400, 0, 80, 56)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_butter_orange"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_orange5")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue0"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(0, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue1"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(80, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue2"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(160, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue3"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(240, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue4"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(320, 0, 80, 56)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_butter_blue5"]
+atlas = ExtResource("p_butter_b_t")
+region = Rect2(400, 0, 80, 56)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_butter_blue"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_butter_blue5")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls0"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(0, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls1"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(1056, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls2"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(2112, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls3"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(3168, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls4"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(0, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls5"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(1056, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls6"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(2112, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_falls7"]
+atlas = ExtResource("p_falls_t")
+region = Rect2(3168, 516, 1056, 516)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_falls"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_falls7")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
 
 [node name="Level1" type="Node2D"]
 script = ExtResource("script")
@@ -222,24 +479,54 @@ tile_set = ExtResource("tileset")
 
 [node name="Палитра" type="Node2D" parent="."]
 
-[node name="ПалитраМост" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраМост" type="StaticBody2D" parent="Палитра"]
 position = Vector2(1500, 450)
+
+[node name="Картинка" type="Sprite2D" parent="Палитра/ПалитраМост"]
 texture = ExtResource("p_bridge_t")
 centered = false
 offset = Vector2(-320, -3)
-script = ExtResource("p_bridge_s")
-half_width = 272.0
-grab = false
 
-[node name="ПалитраЛианаГориз" type="Sprite2D" parent="Палитра"]
+[node name="КоллизияПлощадка" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(0, 6)
+shape = SubResource("RectangleShape2D_bridge_flat")
+
+[node name="КоллизияСтупень1Л" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(-200, 34)
+shape = SubResource("RectangleShape2D_bridge_s1l")
+
+[node name="КоллизияСтупень1П" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(203, 34)
+shape = SubResource("RectangleShape2D_bridge_s1r")
+
+[node name="КоллизияСтупень2Л" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(-230, 64)
+shape = SubResource("RectangleShape2D_bridge_s2l")
+
+[node name="КоллизияСтупень2П" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(235, 64)
+shape = SubResource("RectangleShape2D_bridge_s2r")
+
+[node name="КоллизияСтупень3Л" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(-262, 95)
+shape = SubResource("RectangleShape2D_bridge_s3l")
+
+[node name="КоллизияСтупень3П" type="CollisionShape2D" parent="Палитра/ПалитраМост"]
+position = Vector2(263, 95)
+shape = SubResource("RectangleShape2D_bridge_s3r")
+
+[node name="ПалитраЛианаГориз" type="StaticBody2D" parent="Палитра"]
 position = Vector2(1820, 446)
+
+[node name="Картинка" type="Sprite2D" parent="Палитра/ПалитраЛианаГориз"]
 texture = ExtResource("p_hvine_t")
 centered = false
 offset = Vector2(-256, -29)
 scale = Vector2(0.75, 0.75)
-script = ExtResource("p_hvine_s")
-half_width = 100.0
-grab = false
+
+[node name="Коллизия" type="CollisionShape2D" parent="Палитра/ПалитраЛианаГориз"]
+position = Vector2(0, 5)
+shape = SubResource("RectangleShape2D_hvine")
 
 [node name="ПалитраЛианаВерт" type="Sprite2D" parent="Палитра"]
 position = Vector2(2140, 150)
@@ -267,13 +554,14 @@ script = ExtResource("p_spikes_s")
 half_width = 64.0
 damage_height = 24.0
 
-[node name="ПалитраФакел" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраФакел" type="AnimatedSprite2D" parent="Палитра"]
 position = Vector2(3100, 450)
-texture = ExtResource("p_torch_t")
 centered = false
 offset = Vector2(-36, -143)
 scale = Vector2(0.85, 0.85)
-hframes = 8
+sprite_frames = SubResource("SpriteFrames_torch")
+animation = &"default"
+autoplay = "default"
 
 [node name="ПалитраТрава" type="Sprite2D" parent="Палитра"]
 position = Vector2(3420, 450)
@@ -281,30 +569,35 @@ texture = ExtResource("p_grass_t")
 centered = false
 offset = Vector2(-56, -72)
 
-[node name="ПалитраБабочки" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраБабочки" type="AnimatedSprite2D" parent="Палитра"]
 position = Vector2(3740, 330)
-texture = ExtResource("p_butter_t")
 centered = false
 offset = Vector2(-40, -28)
 scale = Vector2(1.2, 1.2)
-hframes = 6
+sprite_frames = SubResource("SpriteFrames_butter_orange")
+animation = &"default"
+autoplay = "default"
 
-[node name="ПалитраБабочкаСиняя" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраБабочкаСиняя" type="AnimatedSprite2D" parent="Палитра"]
 position = Vector2(3900, 330)
-texture = ExtResource("p_butter_b_t")
 centered = false
 offset = Vector2(-40, -28)
 scale = Vector2(1.2, 1.2)
-hframes = 6
+sprite_frames = SubResource("SpriteFrames_butter_blue")
+animation = &"default"
+autoplay = "default"
 
-[node name="ПалитраПлатформа" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраПлатформа" type="StaticBody2D" parent="Палитра"]
 position = Vector2(4060, 450)
+
+[node name="Картинка" type="Sprite2D" parent="Палитра/ПалитраПлатформа"]
 texture = ExtResource("p_plat_t")
 centered = false
-offset = Vector2(-68, -5)
-script = ExtResource("p_plat_s")
-half_width = 62.0
-grab = true
+offset = Vector2(-68, 0)
+
+[node name="Коллизия" type="CollisionShape2D" parent="Палитра/ПалитраПлатформа"]
+position = Vector2(0, 5)
+shape = SubResource("RectangleShape2D_platform")
 
 [node name="ПалитраОсколок" type="Sprite2D" parent="Палитра"]
 position = Vector2(4380, 410)
@@ -377,13 +670,17 @@ texture = ExtResource("p_boulder_t")
 centered = false
 offset = Vector2(-58, -64)
 
-[node name="ПалитраПень" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраПень" type="StaticBody2D" parent="Палитра"]
 position = Vector2(7900, 450)
+
+[node name="Картинка" type="Sprite2D" parent="Палитра/ПалитраПень"]
 texture = ExtResource("p_stump_t")
 centered = false
 offset = Vector2(-56, 0)
-script = ExtResource("p_plat_s")
-half_width = 34.0
+
+[node name="Коллизия" type="CollisionShape2D" parent="Палитра/ПалитраПень"]
+position = Vector2(0, 5)
+shape = SubResource("RectangleShape2D_stump")
 
 [node name="ПалитраБревно" type="Sprite2D" parent="Палитра"]
 position = Vector2(8220, 450)
@@ -391,14 +688,14 @@ texture = ExtResource("p_wood_t")
 centered = false
 offset = Vector2(-85, -56)
 
-[node name="ПалитраВодопад" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраВодопад" type="AnimatedSprite2D" parent="Палитра"]
 position = Vector2(8540, 450)
-texture = ExtResource("p_falls_t")
 centered = false
 offset = Vector2(-528, -516)
 scale = Vector2(0.35, 0.35)
-hframes = 4
-vframes = 2
+sprite_frames = SubResource("SpriteFrames_falls")
+animation = &"default"
+autoplay = "default"
 
 [node name="ПалитраЦветы" type="Sprite2D" parent="Палитра"]
 position = Vector2(9100, 450)
@@ -424,14 +721,17 @@ script = ExtResource("p_spikes_s")
 half_width = 64.0
 damage_height = 24.0
 
-[node name="ПалитраБалка" type="Sprite2D" parent="Палитра"]
+[node name="ПалитраБалка" type="StaticBody2D" parent="Палитра"]
 position = Vector2(10060, 450)
+
+[node name="Картинка" type="Sprite2D" parent="Палитра/ПалитраБалка"]
 texture = ExtResource("p_beam_t")
 centered = false
 offset = Vector2(-120, -5)
-script = ExtResource("p_beam_s")
-half_width = 112.0
-grab = true
+
+[node name="Коллизия" type="CollisionShape2D" parent="Палитра/ПалитраБалка"]
+position = Vector2(0, 6)
+shape = SubResource("RectangleShape2D_beam")
 
 [node name="Старт" type="Marker2D" parent="."]
 position = Vector2(262, 450)

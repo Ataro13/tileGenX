@@ -508,6 +508,17 @@ func _ready() -> void:
 	shape_node.position = Vector2(0, 10)
 	body.add_child(shape_node)
 	gear.add_child(body)   # a bare physics platform, no picture at all
+	var steps_body := StaticBody2D.new()
+	steps_body.name = "СтупениТест"
+	steps_body.position = Vector2(17500, 450)
+	for spec in [[-75.0, 30.0], [-15.0, 18.0], [45.0, 6.0]]:
+		var sh := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = Vector2(60, 12)
+		sh.shape = r
+		sh.position = Vector2(spec[0], spec[1])
+		steps_body.add_child(sh)
+	gear.add_child(steps_body)   # stepped body: she walks up its CollisionShapes
 	var far_owl := Marker2D.new()
 	far_owl.name = "СовунТест"
 	far_owl.set_script(load("res://levels/level1/owl_point.gd"))
@@ -517,7 +528,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() == 7, "the new things are collected by the level")
+		and gear.islets.size() == 10, "the new things are collected by the level")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
@@ -592,6 +603,13 @@ func _ready() -> void:
 	for n in 20:
 		gear.tick(1.0 / 60, 0.0, false, false, false)
 	expect(gear_hero.position.y == 400.0, "a StaticBody platform holds her")
+	# and she walks up a staircase made of nothing but CollisionShapes
+	gear_hero.position = Vector2(17420.0, 474.0)
+	gear_hero.fall_speed = 0.0
+	gear_hero.mode = ""
+	for n in 30:
+		gear.tick(1.0 / 60, 1.0, false, false, false)
+	expect(gear_hero.position.y == 450.0 and gear_hero.position.x > 17500.0, "she walks up body steps")
 	var health_before: int = gear.health
 	gear_hero.position = Vector2(spike_pad.position.x, spike_pad.position.y - 10.0)
 	gear_hero.fall_speed = 0.0

@@ -242,6 +242,7 @@ func _surface_proxy(x: float, top: float, half: float) -> void:
 	proxy.position = Vector2(x, top)
 	proxy.half_width = half
 	proxy.grab = true
+	proxy.set_meta("step_up", true)
 	islets.append(proxy)
 
 # [content top, content centre x, content half width] of a texture, measured once

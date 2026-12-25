@@ -114,6 +114,8 @@ func _surface() -> float:
 		if islet.has_method("surface_at"):   # stepped bridge: tread under her x, and she may step up onto it
 			top = islet.surface_at(position.x)
 			reach = 40.0
+		elif islet.has_meta("step_up"):   # a tread made from a CollisionShape2D: same step-up
+			reach = 40.0
 		if top > 1.0e8:
 			continue
 		if position.y <= top + reach:
