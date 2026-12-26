@@ -39,12 +39,12 @@ def segments(proj, min_gap=4):
     return out
 
 
-def grid(sheet, thr=38):
+def grid(sheet, thr=38, min_gap=4):
     """Tile cells (row-major) of a sheet, found from the dark gaps between tiles."""
     a = np.asarray(Image.open(SRC / sheet).convert("RGB")).astype(int)
     fg = a.max(axis=2) > thr
-    cols = [s for s in segments(fg.any(axis=0)) if s[1] - s[0] >= 12]
-    rows = [s for s in segments(fg.any(axis=1)) if s[1] - s[0] >= 12]
+    cols = [s for s in segments(fg.any(axis=0), min_gap) if s[1] - s[0] >= 12]
+    rows = [s for s in segments(fg.any(axis=1), min_gap) if s[1] - s[0] >= 12]
     cells = [(x0, y0, x1, y1) for (y0, y1) in rows for (x0, x1) in cols]
     print(sheet, "cols", len(cols), "rows", len(rows),
           "cell w", sorted({x1 - x0 for x0, x1 in cols}), "cell h", sorted({y1 - y0 for y0, y1 in rows}))
@@ -87,7 +87,7 @@ def _ramp(*hexes):
     return np.array([tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in hexes], float)
 
 
-EARTH_RAMP = _ramp("2b2136", "46334e", "6b4c63", "94707a", "bd968b", "e2c4ae")
+EARTH_RAMP = _ramp("3a2a48", "5c4262", "7d5a74", "a37f8c", "c8a894", "ecd2b8")
 GRASS_RAMP = _ramp("0a4423", "12702f", "24963f", "4cb84f", "8ad45f", "dcf2a8")
 CAVE_RAMP = _ramp("161e36", "27365e", "3e5296", "6173b8", "93a2d6", "d3dbf4")
 TEMPLE_RAMP = _ramp("463322", "755737", "a17c54", "c8a97a", "e8d0a4", "f9ecc8")
@@ -132,25 +132,29 @@ def save(im, name):
 
 def main():
     # --- grassy earth -------------------------------------------------------
-    im, cells, cols = grid("grass_earth_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 6, 2), 0.18)), (T, T), colours=32, ramp=EARTH_RAMP, amount=0.7), "grass_fill.png")
-    top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.34))), (T, 11), by=0, ramp=GRASS_RAMP, sat=1.3), "grass_top.png")
+    im, cells, cols = grid("grass_earth_sheet.png", thr=58)
+    box = cell(cells, cols, 2, 1)   # soil under a grass-top half-tile: pebbly, no strata stripe
+    hw = int((box[2] - box[0]) * 0.47)
+    soil = im.crop((box[0], box[1] + int((box[3] - box[1]) * 0.5), box[0] + hw, box[3]))
+    save(finish(square(soil), (T, T), colours=32, ramp=EARTH_RAMP, amount=0.5), "grass_fill.png")
+    box = cell(cells, cols, 2, 0)
+    half = (box[0], box[1], box[0] + int((box[2] - box[0]) * 0.47), box[1] + int((box[3] - box[1]) * 0.42))
+    save(finish(crop(im, half), (T, 11), by=0, ramp=GRASS_RAMP, amount=0.4, sat=1.3), "grass_top.png")
 
     # --- temple sandstone ---------------------------------------------------
-    im, cells, cols = grid("temple_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 6, 6), 0.18)), (T, T), colours=32, ramp=TEMPLE_RAMP), "temple_fill.png")
-    top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.27))), (T, 9), by=0, ramp=TEMPLE_RAMP, amount=0.5), "temple_top.png")
+    im, cells, cols = grid("temple_sheet.png", thr=60)
+    save(finish(square(crop(im, cell(cells, cols, 6, 4), 0.18)), (T, T), colours=32, ramp=TEMPLE_RAMP, amount=0.4), "temple_fill.png")
+    top = crop(im, cell(cells, cols, 0, 1))
+    save(finish(top.crop((0, 0, top.width, int(top.height * 0.27))), (T, 9), by=0, ramp=TEMPLE_RAMP, amount=0.4), "temple_top.png")
 
     # --- dungeon / cave -----------------------------------------------------
-    im, cells, cols = grid("dungeon_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 3, 2), 0.18)), (T, T), colours=32, ramp=CAVE_RAMP, amount=0.6), "cave_fill.png")
-    top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.22))), (T, 7), by=0, ramp=GRASS_RAMP, amount=0.5), "cave_top.png")
+    im, cells, cols = grid("dungeon_sheet.png", thr=62)
+    save(finish(square(crop(im, cell(cells, cols, 5, 3), 0.18)), (T, T), colours=32, ramp=CAVE_RAMP, amount=0.45), "cave_fill.png")
+    top = crop(im, cell(cells, cols, 1, 0))
+    save(finish(top.crop((0, 0, top.width, int(top.height * 0.3))), (T, 7), by=0, ramp=GRASS_RAMP, amount=0.4), "cave_top.png")
 
     # --- water ---------------------------------------------------------------
-    im, cells, cols = grid("water_sheet.png", thr=52)
+    im, cells, cols = grid("water_sheet.png", thr=60, min_gap=2)
     cellim = crop(im, cell(cells, cols, 0, 3))
     s = np.asarray(cellim).astype(int)
     foam = (s.sum(axis=2) > 600) & (s[:, :, 2] > 170)
@@ -169,7 +173,7 @@ def main():
     s[alpha < 128] = (56, 150, 190)          # transparent pixels carry water colour: no dark ghosts
     rgba = np.dstack([s, alpha]).astype(np.uint8)
     sim = Image.fromarray(rgba).resize((T, T), Image.LANCZOS)
-    rgb_arr = grade_arr(np.asarray(sim.convert("RGB")).astype(float), WATER_RAMP, 0.65, 1.15)
+    rgb_arr = grade_arr(np.asarray(sim.convert("RGB")).astype(float), WATER_RAMP, 0.45, 1.15)
     rgb = Image.fromarray(np.clip(rgb_arr, 0, 255).astype(np.uint8)).quantize(
         colors=40, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
     a = make_tileable(np.dstack([np.asarray(rgb).astype(float),
@@ -178,9 +182,9 @@ def main():
     a[a[:, :, 3] == 0, :3] = (56, 150, 190)
     save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), "water_surf.png")
     fa1 = square(crop(im, cell(cells, cols, 2, 3)), centre=True).resize((96, 96), Image.LANCZOS)
-    fa2 = square(crop(im, cell(cells, cols, 2, 9)), centre=True).transpose(Image.FLIP_LEFT_RIGHT).resize((96, 96), Image.LANCZOS)
+    fa2 = square(crop(im, cell(cells, cols, 2, 6)), centre=True).transpose(Image.FLIP_LEFT_RIGHT).resize((96, 96), Image.LANCZOS)
     fill = Image.blend(fa1, fa2, 0.5)          # two ray patterns averaged: softer, seams fade
-    fim = finish(fill, (T, T), bx=8, ramp=WATER_RAMP, amount=0.62)
+    fim = finish(fill, (T, T), bx=8, ramp=WATER_RAMP, amount=0.45)
     fa = np.asarray(fim).astype(float)
     grad = np.linspace(1.0, 0.72, T)[:, None, None]           # a little deeper toward the bottom
     fa = np.dstack([fa * grad, np.full((T, T, 1), 245.0)])

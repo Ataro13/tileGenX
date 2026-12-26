@@ -148,31 +148,21 @@ def details(a, mask, variant, style):
             stamp(a, mask, 11, 12, CRACK, {"o": rgb("3a2a18"), "b": rgb("c19a68")})
         elif variant % 8 == 5:
             stamp(a, mask, 12, 12, GLYPH, {"o": rgb("6b4e30"), "l": rgb("e8cf9e")})
-        elif variant % 8:
-            stamp(a, mask, 12, 14, PEBBLES[variant % 3], STONE)
         return
     if style == "cave":
         if variant >= 25:
             stamp(a, mask, 11, 10, CRACK, {"o": rgb("1e2733"), "b": rgb("8b9bb4")})
-            stamp(a, mask, 4, 20, PEBBLES[3], CAVE_ROCK)
         elif variant % 8 == 5:
             stamp(a, mask, 9, 20, FERN, {"g": rgb("4d8a74")})
         elif variant % 8 == 7:
             stamp(a, mask, 11, 19, CRYSTAL, {"o": rgb("1e4a68"), "l": rgb("b8f4ee"), "m": rgb("56b4c4")})
-        elif variant % 8:
-            shape = PEBBLES[variant % 3]
-            stamp(a, mask, int(rng.integers(2, 30 - len(shape[0]))), int(rng.integers(2, 30 - len(shape))), shape, CAVE_ROCK)
         return
-    if variant % 12 < 3:                       # calm filling: one small pebble at most
-        if variant % 12:
-            stamp(a, mask, int(rng.integers(3, 25)), int(rng.integers(3, 25)), PEBBLES[3], CLAY)
-    elif variant % 12 in (5, 9):
-        stamp(a, mask, int(rng.integers(3, 14)), int(rng.integers(6, 18)), ROOT, {"o": rgb("33241f"), "b": rgb("9a6642")})
-    else:
-        shape = PEBBLES[(variant * 5) % 3]
-        x, y = int(rng.integers(2, 30 - len(shape[0]))), int(rng.integers(2, 30 - len(shape)))
-        stamp(a, mask, x, y, shape, STONE if variant % 2 else CLAY)
-        stamp(a, mask, (x + 15) % 26 + 2, (y + 14) % 24 + 3, PEBBLES[3], CLAY if variant % 2 else STONE)
+    if variant % 12 == 2:                       # calm filling: one small pebble at most
+        stamp(a, mask, int(rng.integers(3, 25)), int(rng.integers(3, 25)), PEBBLES[3], CLAY)
+    elif variant % 12 == 9:
+        stamp(a, mask, int(rng.integers(3, 14)), int(rng.integers(6, 18)), ROOT, {"o": rgb("241a2e"), "b": rgb("7a5a48")})
+    elif variant % 12 == 7:
+        stamp(a, mask, int(rng.integers(3, 25)), int(rng.integers(3, 25)), PEBBLES[3], STONE)
 
 
 def clods():
@@ -365,7 +355,7 @@ def paint_ai(solid, variant=0, theme="grass", oy=0, surface_only=False):
     fill = AI_FILL[theme]
     img = fill[y % fill.shape[0], x % fill.shape[1]].copy()
     # the top band: grass, moss or capstone where air is above the surface
-    depth = np.array(TURF_DEPTH)[x] * (1.0 if theme == "grass" else 0.45 if theme == "cave" else 0.55)
+    depth = np.array(TURF_DEPTH)[x] * (1.0 if theme == "grass" else 0.62 if theme == "cave" else 0.55)
     above = (gy < 0) & (np.abs(gy) * 1.25 >= np.abs(gx))
     top = AI_TOP[theme]
     if top is not None:
@@ -378,17 +368,19 @@ def paint_ai(solid, variant=0, theme="grass", oy=0, surface_only=False):
     left = (dx < 0) & (np.abs(dx) >= np.abs(dy))
     right = (dx > 0) & (np.abs(dx) >= np.abs(dy))
     below = dy > np.abs(dx)
-    img[left & (d <= 4.5)] *= 1.10
+    img[left & (d <= 4.5)] *= 1.06
+    li = left & (d <= 2.3)
+    img[li] = img[li] * 0.82 + np.array(pal["lit"], float) * 0.18
     img[right & (d <= 4.5)] *= 0.82
     img[right & (d <= 2.3)] = img[right & (d <= 2.3)] * 0.75 + np.array(pal["rim"], float) * 0.25
-    img[below & (d <= 6)] *= 0.80
+    img[below & (d <= 6)] *= 0.76
     a = np.zeros((T, T, 4), float)
     a[inside, :3] = img[inside]
     a[inside, 3] = 255
     details(a, inside & (d > 4), variant, AI_STYLE[theme])
     if theme == "grass" and variant % 4 == 2 and (below & (d <= 3)).sum() > 24 and (above & (gd <= 2)).sum() > 24:
-        stamp(a, inside, 8, 20, HANGING_ROOTS, {"o": OUTLINE, "b": rgb("9a6642")})   # thin turf, roots under it
-    outline = np.clip((3.0 - d) / 1.5, 0, 1) * 0.78
+        stamp(a, inside, 8, 20, HANGING_ROOTS, {"o": OUTLINE, "b": rgb("7a5a48")})   # thin turf, roots under it
+    outline = np.clip((3.0 - d) / 1.5, 0, 1) * 0.85
     a[inside, :3] = a[inside, :3] * (1 - outline[inside, None]) + np.array(pal["line"], float) * outline[inside, None]
     if surface_only:
         keep = (gy < 0) & (gd <= np.array(TURF_DEPTH)[x] + 3.5) & inside
