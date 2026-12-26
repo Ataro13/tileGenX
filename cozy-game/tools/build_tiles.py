@@ -44,17 +44,17 @@ def rgb(text):
 
 
 PAD = 32                       # how much of the neighbourhood is looked at
-OUTLINE = rgb("2b1d18")
-SOIL = {"line": OUTLINE, "lit": rgb("dcb47e"), "rim": rgb("b08152"), "shade": rgb("73452c"),
-        "near": rgb("96684a"), "deep": rgb("825a3e"), "speck": rgb("ac8058"), "pit": rgb("66452e")}
-CAVE = {"line": rgb("1e2733"), "lit": rgb("9db0c8"), "rim": rgb("7186a3"), "shade": rgb("435670"),
-        "near": rgb("5f748f"), "deep": rgb("526a84"), "speck": rgb("6d84a0"), "pit": rgb("384a61")}
-TEMPLE = {"line": rgb("3a2a18"), "lit": rgb("e8cf9e"), "rim": rgb("c19a68"), "shade": rgb("7d5f3c"),
-          "near": rgb("a38055"), "deep": rgb("937650"), "speck": rgb("b28c5f"), "pit": rgb("6b4e30")}
-TURF = [rgb("dff0a0"), rgb("a8d46e"), rgb("74b84f"), rgb("4f8f3a"), rgb("35682c")]
+OUTLINE = rgb("241a2e")
+SOIL = {"line": OUTLINE, "lit": rgb("d8b4a2"), "rim": rgb("a87f78"), "shade": rgb("54405f"),
+        "near": rgb("7d5c6e"), "deep": rgb("66455c"), "speck": rgb("b08d84"), "pit": rgb("40304e")}  # violet earth under the indigo sky
+CAVE = {"line": rgb("141a2e"), "lit": rgb("a8b4d8"), "rim": rgb("6678b8"), "shade": rgb("2b3a63"),
+        "near": rgb("44579c"), "deep": rgb("36497e"), "speck": rgb("5b6fa8"), "pit": rgb("202c4c")}  # indigo slate of the sky/mountains
+TEMPLE = {"line": rgb("33241a"), "lit": rgb("f7e6c2"), "rim": rgb("cbaa7e"), "shade": rgb("77593c"),
+          "near": rgb("a3805c"), "deep": rgb("93765a"), "speck": rgb("bd9c72"), "pit": rgb("5e4630")}  # sandstone to the house cream
+TURF = [rgb("dcf2a8"), rgb("8ad45f"), rgb("4cb84f"), rgb("24963f"), rgb("0f5a2c")]
 ICE = [rgb("f7fdff"), rgb("cfeef8"), rgb("8fcce4"), rgb("58a8c8"), rgb("3d7fa8")]
 ROCK_TURF = [rgb("e8dcc4"), rgb("bfae94"), rgb("93805f"), rgb("6e5a4c"), rgb("50423c")]
-MOSS = [rgb("b5d69a"), rgb("8ab873"), rgb("628f57"), rgb("477047"), rgb("335233")]
+MOSS = [rgb("dcf2a8"), rgb("8fd48a"), rgb("57a86b"), rgb("39784e"), rgb("24543a")]
 # wet summer grass on a slippery slope: deep green with dew, so it reads apart from the dry grass slopes
 SUMMER_SLIDE = [rgb("e2f0b4"), rgb("abd37a"), rgb("66a857"), rgb("3e7f44"), rgb("275536")]
 STRATA = [0, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0]
@@ -507,11 +507,11 @@ def water_frame(surface, frame, frames=8):
     a = np.zeros((T, T, 4), np.uint8)
     drift = np.round(2 * np.sin(turn * ((x2 + frame * 4) / T)) + np.sin(turn * (y2 / T)))
     depth_y = y2 + drift
-    a[...] = (14, 52, 92, 238)
-    a[depth_y < 27] = (20, 74, 116, 238)
-    a[depth_y < 20] = (28, 104, 148, 238)
-    a[depth_y < 13] = (44, 136, 174, 240)
-    a[depth_y < 7] = (84, 178, 204, 244)
+    a[...] = (18, 34, 92, 238)
+    a[depth_y < 27] = (31, 58, 140, 238)
+    a[depth_y < 20] = (50, 83, 180, 238)
+    a[depth_y < 13] = (79, 120, 210, 240)
+    a[depth_y < 7] = (143, 171, 236, 244)
 
     def put(px, py, colour):
         a[py % T, px % T] = colour
@@ -522,39 +522,39 @@ def water_frame(surface, frame, frames=8):
             cx = (gx * 8 + frame * 2 + (gy % 2) * 4) % T
             cy = gy * 8 + 4 + ((frame + gx) % 3)
             for dx, dy in ((0, 0), (1, 0), (0, 1)):
-                put(cx + dx, cy + dy, (108, 198, 212, 242))
-            put(cx - 1, cy + 1, (84, 176, 200, 240))
-            put(cx + 2, cy + 1, (70, 164, 190, 238))
+                put(cx + dx, cy + dy, (150, 190, 248, 242))
+            put(cx - 1, cy + 1, (120, 160, 230, 240))
+            put(cx + 2, cy + 1, (100, 140, 215, 238))
     # long light dashes that slide along
     for row, length in ((9, 6), (18, 8), (26, 5)):
         start = (frame * 3 + row * 5) % T
         for k in range(length):
-            put(start + k, row, (150, 226, 238, 245))
-            put(start + k, row + 1, (96, 190, 210, 240))
+            put(start + k, row, (170, 205, 250, 245))
+            put(start + k, row + 1, (125, 165, 235, 240))
     # sparkles only on the surface, so the depths stay calm
     for i, (gx, gy) in enumerate((((3, 5), (19, 13), (11, 24), (26, 28)) if surface else ())):
         sx, sy = (gx + frame * 3 + i * 5) % T, (gy + ((frame * 2 + i * 3) % 5)) % T
         for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            put(sx + dx, sy + dy, (235, 252, 250, 255))
+            put(sx + dx, sy + dy, (240, 246, 255, 255))
     if surface:
         wave = 7 + np.round(2 * np.sin(turn * (x2 / T + frame / frames)) + np.sin(turn * (2 * x2 / T - frame / frames)))
-        a[y < wave + 16] = (48, 132, 168, 240)
-        a[y < wave + 9] = (82, 172, 196, 245)
-        a[y < wave + 4] = (146, 210, 222, 250)
+        a[y < wave + 16] = (58, 92, 180, 240)
+        a[y < wave + 9] = (95, 135, 215, 245)
+        a[y < wave + 4] = (150, 180, 240, 250)
         foam = (y >= wave) & (y < wave + 2) & (((x + frame * 2) % 8) < 5)
-        a[foam] = (240, 252, 250, 255)
+        a[foam] = (238, 244, 255, 255)
         foam_low = (y >= wave + 3) & (y < wave + 5) & (((x - frame * 3) % 16) < 4)
-        a[foam_low] = (190, 234, 236, 248)
+        a[foam_low] = (185, 210, 245, 248)
         foam_low2 = (y >= wave + 7) & (y < wave + 8) & (((x + frame * 2) % 13) < 3)
-        a[foam_low2] = (150, 216, 224, 245)
+        a[foam_low2] = (140, 175, 235, 245)
         a[y < wave] = 0
     else:
         for i in range(2):
             bx = (7 + i * 16 + frame * 2) % 29
             by = (26 - frame * 2 - i * 13) % 29
             for dx, dy in ((0, 0), (1, 0), (2, 0), (0, 1), (2, 1), (0, 2), (1, 2), (2, 2)):
-                put(bx + dx, by + dy, (190, 238, 242, 250))
-            put(bx + 1, by + 1, (40, 134, 172, 238))
+                put(bx + dx, by + dy, (200, 225, 250, 250))
+            put(bx + 1, by + 1, (50, 90, 175, 238))
     return Image.fromarray(a)
 
 
@@ -562,12 +562,13 @@ def water_frame(surface, frame, frames=8):
 def atlas():
     """The pictures and data of all tiles. Places in the first sheet must never change:
     a painted level remembers tiles by their place."""
-    tiles, slopes = [], []
+    tiles, slopes, temple, cave, backgrounds = [], [], [], [], []
 
     def add(im, name, kind, mask=None, terrain=0, weight=1.0, left=0, right=0, slide=False, into=None):
+        source = 0 if into is None else {id(slopes): 2, id(temple): 3, id(cave): 4, id(backgrounds): 5}[id(into)]
         (tiles if into is None else into).append(
             {"im": im, "name": name, "kind": kind, "mask": mask, "terrain": terrain,
-             "weight": weight, "left": left, "right": right, "slide": slide, "source": 0 if into is None else (2 if into is slopes else 3)})
+             "weight": weight, "left": left, "right": right, "slide": slide, "source": source})
 
     corners_sides = {38, 76, 19, 137, 53, 205, 155, 127, 191, 223, 239, 0}
     for mask in BLOB:
@@ -617,7 +618,7 @@ def atlas():
         for v in range(3):
             path = AI_DIR / f"bg_{bg_theme}_{v}.png"
             if path.exists():
-                add(Image.open(path).convert("RGBA"), ("bg", bg_theme, v), 3)
+                add(Image.open(path).convert("RGBA"), ("bg", bg_theme, v), 3, into=backgrounds)
     for slide in (False, True):
         for name, left, right in SLOPES:
             # slopes count as ground for their neighbours, but autotiling never picks them
@@ -645,7 +646,6 @@ def atlas():
             left=left, right=right, slide=slide, into=slopes)
     # the temple set: a full 47-tile blob of dressed sandstone, its own source so
     # no existing tile moves; solid like the earth (kind 0) on its own terrain
-    temple = []
     for mask in BLOB:
         if mask == FULL:
             for v in range(4):
@@ -655,7 +655,19 @@ def atlas():
             top = not mask & N and mask & E and mask & W
             for v in range(2 if top else 1):
                 add(temple_tile(mask, v), ("temple", mask, v), 0, mask, terrain=3, into=temple)
-    return sheet_of(tiles, T), sheet_of(slopes, T * 2), sheet_of(temple, T), tiles + slopes + temple
+    # the cave set as its own SOLID source too (like temple and water): indigo stone
+    # you can walk on; the walk-through cave backdrop tiles stay in the ground source
+    for mask in BLOB:
+        if mask == FULL:
+            for v in range(6):
+                add(wall_tile(mask, v), ("cave", mask, v), 0, mask, terrain=4,
+                    weight=1.0 if v < 2 else 0.3, into=cave)
+        else:
+            top = not mask & N and mask & E and mask & W
+            for v in range(2 if top else 1):
+                add(wall_tile(mask, v), ("cave", mask, v), 0, mask, terrain=4, into=cave)
+    return (sheet_of(tiles, T), sheet_of(slopes, T * 2), sheet_of(temple, T), sheet_of(cave, T),
+            sheet_of(backgrounds, T), tiles + slopes + temple + cave + backgrounds)
 
 
 def sheet_of(tiles, height):
@@ -687,11 +699,13 @@ def water_sheet():
 
 
 def tile_set(tiles):
-    lines = ['[gd_resource type="TileSet" load_steps=9 format=3]', "",
+    lines = ['[gd_resource type="TileSet" load_steps=13 format=3]', "",
              '[ext_resource type="Texture2D" path="res://levels/level1/tiles/slopes.png" id="slopes"]',
              '[ext_resource type="Texture2D" path="res://levels/level1/tiles/ground.png" id="ground"]',
              '[ext_resource type="Texture2D" path="res://levels/level1/tiles/water.png" id="water"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/temple.png" id="temple"]', "",
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/temple.png" id="temple"]',
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/cave.png" id="cave"]',
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/backgrounds.png" id="backgrounds"]', "",
              '[sub_resource type="TileSetAtlasSource" id="ground_source"]', 'resource_name = "Земля"',
              'texture = ExtResource("ground")', f"texture_region_size = Vector2i({T}, {T})"]
     def describe(tile):
@@ -723,6 +737,16 @@ def tile_set(tiles):
     for tile in tiles:
         if tile["source"] == 3:
             describe(tile)
+    lines += ["", '[sub_resource type="TileSetAtlasSource" id="cave_source"]', 'resource_name = "Пещера"',
+              'texture = ExtResource("cave")', f"texture_region_size = Vector2i({T}, {T})"]
+    for tile in tiles:
+        if tile["source"] == 4:
+            describe(tile)
+    lines += ["", '[sub_resource type="TileSetAtlasSource" id="bg_source"]', 'resource_name = "Фон"',
+              'texture = ExtResource("backgrounds")', f"texture_region_size = Vector2i({T}, {T})"]
+    for tile in tiles:
+        if tile["source"] == 5:
+            describe(tile)
     lines += ["", '[sub_resource type="TileSetAtlasSource" id="water_source"]', 'resource_name = "Вода"',
               'texture = ExtResource("water")', f"texture_region_size = Vector2i({T}, {T})"]
     for row, bits in ((0, ("right_side", "bottom_side", "left_side")), (1, ("top_side", "right_side", "bottom_side", "left_side"))):
@@ -734,28 +758,31 @@ def tile_set(tiles):
         lines.append(f"{k}/custom_data_0 = 2")
     lines += ["", "[resource]", f"tile_size = Vector2i({T}, {T})"]
     for i, (mode, name, colour) in enumerate(((0, "Земля", "0.45, 0.8, 0.25, 1"), (2, "Вода", "0.2, 0.7, 0.9, 1"),
-                                              (0, "Стена пещеры", "0.55, 0.45, 0.8, 1"), (0, "Храм", "0.85, 0.65, 0.35, 1"))):
+                                              (0, "Стена пещеры", "0.55, 0.45, 0.8, 1"), (0, "Храм", "0.85, 0.65, 0.35, 1"), (0, "Пещера", "0.4, 0.5, 0.9, 1"))):
         lines += [f"terrain_set_{i}/mode = {mode}", f'terrain_set_{i}/terrain_0/name = "{name}"',
                   f"terrain_set_{i}/terrain_0/color = Color({colour})"]
     for i, (name, kind) in enumerate((("kind", 2), ("left", 3), ("right", 3), ("slide", 1))):
         lines += [f'custom_data_layer_{i}/name = "{name}"', f"custom_data_layer_{i}/type = {kind}"]
     lines += ['sources/0 = SubResource("ground_source")', 'sources/1 = SubResource("water_source")',
-              'sources/2 = SubResource("slope_source")', 'sources/3 = SubResource("temple_source")']
+              'sources/2 = SubResource("slope_source")', 'sources/3 = SubResource("temple_source")', 'sources/4 = SubResource("cave_source")', 'sources/5 = SubResource("bg_source")']
     return "\n".join(lines) + "\n"
 
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    sheet, slopes, temple, tiles = atlas()
+    sheet, slopes, temple, cave, backgrounds, tiles = atlas()
     sheet.save(OUT / "ground.png")
     slopes.save(OUT / "slopes.png")
     temple.save(OUT / "temple.png")
+    cave.save(OUT / "cave.png")
+    backgrounds.save(OUT / "backgrounds.png")
     water = water_sheet()
     water.save(OUT / "water.png")
     (OUT / "tiles.tres").write_text(tile_set(tiles), encoding="utf-8")
-    preview = Image.new("RGBA", (512, sheet.height * 2 + temple.height * 2 + slopes.height * 2 + 128 + 48))
+    parts = (sheet, temple, cave, slopes, backgrounds)
+    preview = Image.new("RGBA", (512, sum(p.height * 2 + 16 for p in parts) + 128))
     py = 0
-    for part in (sheet, temple, slopes):
+    for part in parts:
         preview.paste(part.resize((512, part.height * 2), Image.NEAREST), (0, py))
         py += part.height * 2 + 16
     preview.paste(water.resize((512, 128), Image.NEAREST), (0, py))
@@ -781,7 +808,7 @@ def build():
         d.line((x, 16, x - 2, 8), fill=rgb("55a84e") + (255,), width=2)
         d.line((x + 3, 16, x + 4, 9), fill=rgb("9ed36d") + (255,), width=2)
     puddle.save(summer / "runout_puddle.png")
-    return sheet, slopes, temple, tiles
+    return sheet, slopes, temple, cave, backgrounds, tiles
 
 
 if __name__ == "__main__":

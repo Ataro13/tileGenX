@@ -79,9 +79,37 @@ def make_tileable(a, bx=6, by=6):
     return out
 
 
-def finish(pil, size, bx=6, by=6, colours=40):
+# Palette ramps sampled from the level background (objects/sky.png: twilight indigo
+# sky, periwinkle clouds with mint edges; mountains.png; lumi_house.png cream and
+# greens). Textures are graded toward these so the tiles sit in the same world:
+# cartoon saturation up, colour mapped part-way onto the ramp by luminance.
+def _ramp(*hexes):
+    return np.array([tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in hexes], float)
+
+
+EARTH_RAMP = _ramp("2b2136", "46334e", "6b4c63", "94707a", "bd968b", "e2c4ae")
+GRASS_RAMP = _ramp("0a4423", "12702f", "24963f", "4cb84f", "8ad45f", "dcf2a8")
+CAVE_RAMP = _ramp("161e36", "27365e", "3e5296", "6173b8", "93a2d6", "d3dbf4")
+TEMPLE_RAMP = _ramp("463322", "755737", "a17c54", "c8a97a", "e8d0a4", "f9ecc8")
+WATER_RAMP = _ramp("12225c", "1f3a8c", "3253b4", "4f83d8", "8fd8dc", "eaf6ff")
+
+
+def grade_arr(a, ramp, amount, sat=1.22):
+    """Cartoon grade: saturation/contrast boost, then blend toward the ramp by luminance."""
+    a = a.astype(float)
+    lum = (0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]) / 255.0
+    stops = np.linspace(0, 1, len(ramp))
+    mapped = np.stack([np.interp(lum, stops, ramp[:, c]) for c in range(3)], axis=-1)
+    gray = lum[..., None] * 255.0
+    boosted = (gray + (a - gray) * sat - 128.0) * 1.10 + 128.0
+    return (1 - amount) * boosted + amount * mapped
+
+
+def finish(pil, size, bx=6, by=6, colours=40, ramp=None, amount=0.55, sat=1.22):
     """Resize, palette-quantize (crisp pixel art), then make it wrap."""
     im = pil.resize(size, Image.LANCZOS).convert("RGB")
+    if ramp is not None:
+        im = Image.fromarray(np.clip(grade_arr(np.asarray(im).astype(float), ramp, amount, sat), 0, 255).astype(np.uint8))
     im = im.quantize(colors=colours, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
     a = make_tileable(np.asarray(im).astype(float), bx, 0 if size[1] == size[0] and by == 0 else by)
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
@@ -105,21 +133,21 @@ def save(im, name):
 def main():
     # --- grassy earth -------------------------------------------------------
     im, cells, cols = grid("grass_earth_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 6, 2), 0.18)), (T, T)), "grass_fill.png")
+    save(finish(square(crop(im, cell(cells, cols, 6, 2), 0.18)), (T, T), colours=32, ramp=EARTH_RAMP, amount=0.7), "grass_fill.png")
     top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.34))), (T, 11), by=0), "grass_top.png")
+    save(finish(top.crop((0, 0, top.width, int(top.height * 0.34))), (T, 11), by=0, ramp=GRASS_RAMP, sat=1.3), "grass_top.png")
 
     # --- temple sandstone ---------------------------------------------------
     im, cells, cols = grid("temple_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 6, 6), 0.18)), (T, T)), "temple_fill.png")
+    save(finish(square(crop(im, cell(cells, cols, 6, 6), 0.18)), (T, T), colours=32, ramp=TEMPLE_RAMP), "temple_fill.png")
     top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.27))), (T, 9), by=0), "temple_top.png")
+    save(finish(top.crop((0, 0, top.width, int(top.height * 0.27))), (T, 9), by=0, ramp=TEMPLE_RAMP, amount=0.5), "temple_top.png")
 
     # --- dungeon / cave -----------------------------------------------------
     im, cells, cols = grid("dungeon_sheet.png")
-    save(finish(square(crop(im, cell(cells, cols, 3, 2), 0.18)), (T, T)), "cave_fill.png")
+    save(finish(square(crop(im, cell(cells, cols, 3, 2), 0.18)), (T, T), colours=32, ramp=CAVE_RAMP, amount=0.6), "cave_fill.png")
     top = crop(im, cell(cells, cols, 0, 0))
-    save(finish(top.crop((0, 0, top.width, int(top.height * 0.22))), (T, 7), by=0), "cave_top.png")
+    save(finish(top.crop((0, 0, top.width, int(top.height * 0.22))), (T, 7), by=0, ramp=GRASS_RAMP, amount=0.5), "cave_top.png")
 
     # --- water ---------------------------------------------------------------
     im, cells, cols = grid("water_sheet.png", thr=52)
@@ -141,7 +169,9 @@ def main():
     s[alpha < 128] = (56, 150, 190)          # transparent pixels carry water colour: no dark ghosts
     rgba = np.dstack([s, alpha]).astype(np.uint8)
     sim = Image.fromarray(rgba).resize((T, T), Image.LANCZOS)
-    rgb = sim.convert("RGB").quantize(colors=40, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
+    rgb_arr = grade_arr(np.asarray(sim.convert("RGB")).astype(float), WATER_RAMP, 0.65, 1.15)
+    rgb = Image.fromarray(np.clip(rgb_arr, 0, 255).astype(np.uint8)).quantize(
+        colors=40, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
     a = make_tileable(np.dstack([np.asarray(rgb).astype(float),
                                   np.asarray(sim.split()[3]).astype(float)]), 6, 0)
     a[:, :, 3] = np.where(a[:, :, 3] < 170, 0, a[:, :, 3])   # hard pixel-art crest edge
@@ -150,7 +180,7 @@ def main():
     fa1 = square(crop(im, cell(cells, cols, 2, 3)), centre=True).resize((96, 96), Image.LANCZOS)
     fa2 = square(crop(im, cell(cells, cols, 2, 9)), centre=True).transpose(Image.FLIP_LEFT_RIGHT).resize((96, 96), Image.LANCZOS)
     fill = Image.blend(fa1, fa2, 0.5)          # two ray patterns averaged: softer, seams fade
-    fim = finish(fill, (T, T), bx=8)
+    fim = finish(fill, (T, T), bx=8, ramp=WATER_RAMP, amount=0.62)
     fa = np.asarray(fim).astype(float)
     grad = np.linspace(1.0, 0.72, T)[:, None, None]           # a little deeper toward the bottom
     fa = np.dstack([fa * grad, np.full((T, T, 1), 245.0)])
@@ -158,12 +188,12 @@ def main():
 
     # --- background walls (decor tiles for the Фон layer) -------------------
     spots = [(0, 0), (300, 140), (140, 420), (480, 300)]
-    for theme, factor in (("earth", 1.0), ("cave", 0.85), ("temple", 0.9)):
+    for theme, factor, ramp in (("earth", 0.9, EARTH_RAMP), ("cave", 0.8, CAVE_RAMP), ("temple", 0.85, TEMPLE_RAMP)):
         bg = Image.open(SRC / f"bg_{theme}.png").convert("RGB")
         for v, (x, y) in enumerate(spots[:3]):
             part = bg.crop((x, y, x + 128, y + 128)).resize((T, T), Image.LANCZOS)
             part = part.quantize(colors=32, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
-            a = make_tileable(np.asarray(part).astype(float) * factor)
+            a = make_tileable(grade_arr(np.asarray(part).astype(float), ramp, 0.65, 1.12) * factor)
             save(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), f"bg_{theme}_{v}.png")
     print("done:", len(list(OUT.glob("*.png"))), "textures")
 
