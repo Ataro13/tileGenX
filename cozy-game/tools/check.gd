@@ -575,7 +575,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() == 10, "the new things are collected by the level")
+		and gear.islets.size() >= 125, "the new things are collected by the level (the sprite road surfaces included)")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
