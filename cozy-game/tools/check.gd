@@ -149,7 +149,7 @@ func _ready() -> void:
 	add_child(ground_only)
 	var ground_map := LevelMap.new()
 	ground_map.add(ground_only)
-	expect(ground_map.floor_at(112.0, 128.0) == 96.0, "the same tile on a ground layer is solid")
+	expect(ground_map.floor_at(112.0, 96.0) == 96.0, "the same tile on a ground layer is solid")
 	ground_only.queue_free()
 	# the other two brushes, and plain pictures that need no shader
 	var pool: TileMapLayer = show.get_node("Уровень/Вода")
