@@ -9,6 +9,7 @@ func expect(ok: bool, what: String) -> void:
 	print("CHECK %s %s" % ["ok" if ok else "FAIL", what])
 	if not ok:
 		failures.append(what)
+		print("::error title=check::FAIL %s" % what)   # surfaces in the CI annotations
 
 func _ready() -> void:
 	var stage := Node2D.new()
