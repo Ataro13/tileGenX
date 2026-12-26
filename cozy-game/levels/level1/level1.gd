@@ -171,10 +171,8 @@ func _process(_delta: float) -> void:
 
 func _add_layout() -> void:
 	# a group dragged as a whole: hand its shift down to the things in it
-	# (everywhere except the palette samples, which must stay switched off)
 	for child in get_children():
-		if child.name != &"Палитра":
-			_flatten(child, Vector2.ZERO)
+		_flatten(child, Vector2.ZERO)
 	var ground: TileMapLayer = get_node("Уровень/Земля")
 	var used := ground.get_used_rect()
 	var cell := ground.tile_set.tile_size
@@ -182,12 +180,12 @@ func _add_layout() -> void:
 	bottom = maxi(800, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
 	top = mini(0, used.position.y * cell.y)
 	# working objects are picked up wherever they were dropped -- any group,
-	# directly under the root -- except the palette samples themselves.
+	# directly under the root, or inside any group you add yourself.
 	# (Blots under the root Враги are picked up separately in _ready.)
 	var collected: Array[Node] = []
 	var islet_nodes := {}
 	for child in get_children():
-		if child.name == &"Палитра" or child.name == &"Враги":
+		if child.name == &"Враги":
 			continue
 		collected.append(child)
 		collected.append_array(child.find_children("*", "", true, false))

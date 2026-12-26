@@ -635,7 +635,10 @@ func _ready() -> void:
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
 		and clean.owl_points.size() == 1, "the working scene is clean, with the one template owl point waiting above the map")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
-	expect(sky.texture != null and clean.get_node("Палитра").get_child_count() >= 20, "and its graphics are assigned, with a palette to build from")
+	expect(sky.texture != null and clean.get_node_or_null("Палитра") == null \
+			and clean.find_children("*", "CollisionShape2D", true, false).is_empty() \
+			and clean.find_children("*", "StaticBody2D", true, false).is_empty(), \
+			"and its graphics are assigned, but the scene is clean: no palette, no collisions")
 	clean.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)
