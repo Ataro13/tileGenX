@@ -346,8 +346,8 @@ func _ready() -> void:
 
 	# a pit costs a heart and gives the ground back
 	put.call(7440.0)
-	await run.call(2)
-	await run.call(100, 0.0)
+	await run.call(45, 1.0)
+	await run.call(110, 0.0)
 	expect(show.sound.played.get("splash", 0) >= 1, "falling into water splashes first")
 	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0 and show.sink_time == 0.0, "a fall into water returns her to the bank")
 	put.call(7460.0)
