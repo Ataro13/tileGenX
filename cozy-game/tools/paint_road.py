@@ -102,8 +102,9 @@ def build_profile():
 
 
 def encode(cells):
-    """cells: (x, y, source, ax, ay, alt) -> PackedByteArray bytes, fixture format."""
-    out = [len(cells)]
+    """cells: (x, y, source, ax, ay, alt) -> PackedByteArray bytes, fixture format.
+    The first uint16 is the data format id (0), not a cell count."""
+    out = [0]
     for x, y, source, ax, ay, alt in cells:
         out += [alt, x, y, source, ax, ay]
     return struct.pack("<%dh" % len(out), *out)
