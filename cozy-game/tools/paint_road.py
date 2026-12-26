@@ -6,12 +6,12 @@
 The road is built the Dead Forest way: painted terrain sprites (converted in
 tools/build_road_art.py) laid along the profile — flat strip segments, slope
 wedges with stepped collision, end caps — under a new "Дорога" group. No tiles
-on the road: the Земля/Фон layers are emptied; the pond keeps its animated
-water tiles on Вода (the sink mechanic reads them).
+on the road: the Земля/Фон layers are emptied and Вода keeps no cells for now
+(its animated water tileset stays assigned, ready to paint a pond later).
 
-Profile: flat start -> slope down -> lowland -> climb -> hilltop -> drop ->
-pond approach -> pond -> rise -> leap over a pit (wooden platform between two
-end caps) -> last hilltop -> gentle descent -> end cap.
+Profile for now: ONE straight flat strip at y=450 made of a single segment
+texture (road_flat_a repeated, seamless by construction) — one layer, nothing
+else. Slopes/caps/pond prefabs stay in prefabs/ as assets for later.
 
 The painter is re-runnable: it removes its own previous output (the Дорога
 group, its instances, the managed ext_resources and decor instances) first.
@@ -35,81 +35,20 @@ DECOR_NAMES = {"ЗнакДороги", "ФакелДороги", "ГрибыДо
 
 
 def build_placements(cfg):
-    """Returns (placements, decor, water_cells): placements are (ext_id, x, y)
-    node top-left/origin positions in world pixels."""
+    """Returns (placements, decor, water_cells, end_x). Placements are
+    (ext_id, x, y) node top-left positions in world pixels."""
     seg_w, seg_surf = cfg["strip_w"], cfg["strip_surf"]
-    drop = round(cfg["slope_drop"])
-    slope_y0, slope_y1 = round(cfg["slope_y0"]), round(cfg["slope_y1"])
-    cap_w, cap_surf = cfg["cap_w"], cfg["cap_surf"]
-    flats = ["r_flat_a", "r_flat_b", "r_flat_c"]
-    placements = []
-    state = {"x": 0, "n": 0}
-
-    def flat(count, surf):
-        for _ in range(count):
-            placements.append((flats[state["n"] % 3], state["x"], surf - seg_surf))
-            state["x"] += seg_w
-            state["n"] += 1
-
-    def slope_down(surf_top):
-        placements.append(("r_slope_d", state["x"], surf_top - slope_y0))
-        state["x"] += cfg["slope_w"]
-        return surf_top + drop
-
-    def slope_up(surf_bottom):
-        placements.append(("r_slope_u", state["x"], surf_bottom - slope_y1))
-        state["x"] += cfg["slope_w"]
-        return surf_bottom - drop
-
-    def cap(ext_id, surf):
-        placements.append((ext_id, state["x"], surf - cap_surf))
-        state["x"] += cap_w
-
-    flat(8, 450)                      # start (Старт stands on y=450)
-    surf = slope_down(450)            # -> 570 lowland
-    flat(6, surf)
-    surf = slope_up(surf)             # -> 450
-    flat(2, surf)
-    surf = slope_up(surf)             # -> 330 hilltop
-    flat(8, surf)
-    surf = slope_down(surf)           # -> 450
-    flat(6, surf)
-    slope_at = state["x"]
-    surf = slope_down(surf)           # -> 570, into the pond
-    flat(2, surf)                     # pond floor
-    pond_floor_x = state["x"] - 2 * seg_w
-    surf = slope_up(surf)             # -> 450, out of the pond
-    flat(4, surf)
-    cap("r_cap_r", surf)              # the leap: road ends over a pit
-    pit_x0 = state["x"]
-    placements.append(("p_platform", pit_x0 + 48, surf + 34))
-    state["x"] += 96
-    cap("r_cap_l", surf)
-    flat(6, surf)
-    surf = slope_up(surf)             # -> 330 last hilltop
-    flat(2, surf)
-    surf = slope_down(surf)           # -> 450
-    flat(6, surf)
-    cap("r_cap_r", surf)
-
-    hill_y = 450 - drop
+    surf = 450                       # Старт stands on y=450
+    placements = [("r_flat_a", i * seg_w, surf - seg_surf) for i in range(68)]
     decor = [
-        ("p_checkpoint", "ЗнакДороги", "Уровень/Чекпоинты", 3300, hill_y),
-        ("p_torch", "ФакелДороги", "Уровень/Декор", 4840, 450),
-        ("p_mushrooms", "ГрибыДороги", "Уровень/Декор", 1700, 450 + drop),
-        ("p_flowers", "ЦветыДороги", "Уровень/Декор", 700, 450),
-        ("p_grass", "ТраваДороги", "Уровень/Декор", 2900, hill_y),
-        ("p_flowers", "ЦветыДороги2", "Уровень/Декор", 8200, 450),
+        ("p_checkpoint", "ЗнакДороги", "Уровень/Чекпоинты", 3300, surf),
+        ("p_torch", "ФакелДороги", "Уровень/Декор", 4840, surf),
+        ("p_mushrooms", "ГрибыДороги", "Уровень/Декор", 1700, surf),
+        ("p_flowers", "ЦветыДороги", "Уровень/Декор", 700, surf),
+        ("p_grass", "ТраваДороги", "Уровень/Декор", 2900, surf),
+        ("p_flowers", "ЦветыДороги2", "Уровень/Декор", 8200, surf),
     ]
-    # pond water tiles (Вода layer, rows 16 surface / 17 fill, source 1)
-    cross_x = slope_at + (514 - 450) / drop * cfg["slope_w"]
-    gx0 = int(cross_x // 32)
-    gx1 = int((pond_floor_x + 2 * seg_w - 1) // 32)
-    water_cells = []
-    for gx in range(gx0, gx1 + 1):
-        water_cells.append((gx, 16, 1, 0, 0, 0))
-        water_cells.append((gx, 17, 1, 0, 1, 0))
-    return placements, decor, water_cells, state["x"]
+    return placements, decor, [], 68 * seg_w
 
 
 def encode_water(cells):
@@ -165,13 +104,6 @@ def main():
     assert 'tiles/water.tres' in text_pre, "tileset ext_resource not found"
     new_ext = [
         '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_a.tscn" id="r_flat_a"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_b.tscn" id="r_flat_b"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_c.tscn" id="r_flat_c"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_down.tscn" id="r_slope_d"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_up.tscn" id="r_slope_u"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_l.tscn" id="r_cap_l"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_r.tscn" id="r_cap_r"]',
-        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/platform.tscn" id="p_platform"]',
         '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/checkpoint.tscn" id="p_checkpoint"]',
         '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/torch.tscn" id="p_torch"]',
         '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/mushrooms.tscn" id="p_mushrooms"]',
@@ -243,19 +175,10 @@ def render_preview(cfg, placements):
     d = ImageDraw.Draw(img)
     for gy in range(0, y1 - y0, 160):
         d.rectangle((0, gy, 9000, gy + 79), fill=(38, 44, 84, 255))
-    water_im = Image.open(PREFAB_DIR.parent / "tiles" / "water.png").convert("RGBA")
     for ext_id, x, y in placements:
         if ext_id in tex_for:
             im = Image.open(PREFAB_DIR / "road" / tex_for[ext_id]).convert("RGBA")
             img.paste(im, (x, y - y0), im)
-        elif ext_id == "p_platform":
-            im = Image.open(PREFAB_DIR.parent / "training" / "platform.png").convert("RGBA")
-            img.paste(im, (x - 68, y - y0), im)
-    # pond water strip (rows 16-17 -> y 514..578)
-    for gx in range(156, 168):
-        for row in (0, 1):
-            im = water_im.crop((0, row * 32, 32, row * 32 + 32))
-            img.paste(im, (gx * 32, 514 + row * 32 - y0), im)
     img.save(PREFAB_DIR / "road" / "road_preview.png")
     print("preview rendered:", img.size)
 

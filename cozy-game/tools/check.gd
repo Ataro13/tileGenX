@@ -575,7 +575,7 @@ func _ready() -> void:
 	add_child(gear)
 	gear.set_physics_process(false)
 	expect(gear.bouncers.size() == 1 and gear.spikes.size() == 1 and gear.vines.size() == 1 \
-		and gear.islets.size() >= 125, "the new things are collected by the level (the sprite road surfaces included)")
+		and gear.islets.size() >= 70, "the new things are collected by the level (the straight road surfaces included)")
 	var gear_hero: Node2D = gear.hero
 	gear_hero.position = Vector2(bridge.position.x - 120.0, bridge.position.y)
 	gear_hero.fall_speed = 0.0
@@ -694,11 +694,11 @@ func _ready() -> void:
 	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
 	expect(clean_ground.tile_set == null and clean_ground.get_used_cells().is_empty() \
-			and clean_water.get_used_cells().size() == 24 \
+			and clean_water.get_used_cells().is_empty() \
 			and clean.get_node("Уровень/Фон").tile_set == null \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.size() > 50 \
-		and clean.owl_points.size() == 1, "the working scene holds the sprite road (tiles only in the pond) and one template owl point")
-	for sample in [[262.0, 450.0], [3400.0, 330.0], [7000.0, 450.0], [7600.0, 330.0]]:
+		and clean.owl_points.size() == 1, "the working scene holds the one straight sprite road and one template owl point")
+	for sample in [[262.0, 450.0], [3400.0, 450.0], [7000.0, 450.0], [8600.0, 450.0]]:
 		var road_top := 4000.0
 		for isl in clean.islets:
 			if absf(sample[0] - isl.position.x) <= isl.half_width:
@@ -706,7 +706,7 @@ func _ready() -> void:
 		expect(road_top == sample[1], "the sprite road surface is walkable at x=%s" % sample[0])
 	var road_map := LevelMap.new()
 	road_map.add(clean_water)
-	expect(road_map.is_water(Vector2(5200.0, 530.0)), "the road dips through a pond")
+	expect(not road_map.is_water(Vector2(5200.0, 530.0)), "the straight road has no pond yet")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
 	expect(sky.texture != null and clean.get_node_or_null("Палитра") == null \
 			and not clean.find_children("*", "StaticBody2D", true, false).is_empty(), \

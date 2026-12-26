@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://levels/level1/level1.gd" id="script"]
 [ext_resource type="Script" path="res://levels/level1/layout/layout.gd" id="s_layout"]
@@ -17,14 +17,8 @@
 [ext_resource type="Texture2D" path="res://levels/level1/objects/lumi_house.png" id="t14"]
 [ext_resource type="Script" path="res://levels/level1/owl_point.gd" id="p_owl_s"]
 
+
 [ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_a.tscn" id="r_flat_a"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_b.tscn" id="r_flat_b"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_c.tscn" id="r_flat_c"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_down.tscn" id="r_slope_d"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_up.tscn" id="r_slope_u"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_l.tscn" id="r_cap_l"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_r.tscn" id="r_cap_r"]
-[ext_resource type="PackedScene" path="res://levels/level1/prefabs/platform.tscn" id="p_platform"]
 [ext_resource type="PackedScene" path="res://levels/level1/prefabs/checkpoint.tscn" id="p_checkpoint"]
 [ext_resource type="PackedScene" path="res://levels/level1/prefabs/torch.tscn" id="p_torch"]
 [ext_resource type="PackedScene" path="res://levels/level1/prefabs/mushrooms.tscn" id="p_mushrooms"]
@@ -164,13 +158,13 @@ z_as_relative = false
 position = Vector2(4840, 450)
 
 [node name="ГрибыДороги" parent="Уровень/Декор" instance=ExtResource("p_mushrooms")]
-position = Vector2(1700, 570)
+position = Vector2(1700, 450)
 
 [node name="ЦветыДороги" parent="Уровень/Декор" instance=ExtResource("p_flowers")]
 position = Vector2(700, 450)
 
 [node name="ТраваДороги" parent="Уровень/Декор" instance=ExtResource("p_grass")]
-position = Vector2(2900, 330)
+position = Vector2(2900, 450)
 
 [node name="ЦветыДороги2" parent="Уровень/Декор" instance=ExtResource("p_flowers")]
 position = Vector2(8200, 450)
@@ -187,188 +181,206 @@ z_as_relative = false
 [node name="Сегмент1" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(0, 448)
 
-[node name="Сегмент2" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
+[node name="Сегмент2" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(128, 448)
 
-[node name="Сегмент3" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
+[node name="Сегмент3" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(256, 448)
 
 [node name="Сегмент4" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(384, 448)
 
-[node name="Сегмент5" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
+[node name="Сегмент5" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(512, 448)
 
-[node name="Сегмент6" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
+[node name="Сегмент6" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(640, 448)
 
 [node name="Сегмент7" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(768, 448)
 
-[node name="Сегмент8" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
+[node name="Сегмент8" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(896, 448)
 
-[node name="Сегмент9" parent="Уровень/Дорога" instance=ExtResource("r_slope_d")]
-position = Vector2(1024, 444)
+[node name="Сегмент9" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1024, 448)
 
-[node name="Сегмент10" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(1280, 568)
+[node name="Сегмент10" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1152, 448)
 
 [node name="Сегмент11" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(1408, 568)
+position = Vector2(1280, 448)
 
-[node name="Сегмент12" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(1536, 568)
+[node name="Сегмент12" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1408, 448)
 
-[node name="Сегмент13" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(1664, 568)
+[node name="Сегмент13" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1536, 448)
 
 [node name="Сегмент14" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(1792, 568)
+position = Vector2(1664, 448)
 
-[node name="Сегмент15" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(1920, 568)
+[node name="Сегмент15" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1792, 448)
 
-[node name="Сегмент16" parent="Уровень/Дорога" instance=ExtResource("r_slope_u")]
-position = Vector2(2048, 444)
+[node name="Сегмент16" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(1920, 448)
 
-[node name="Сегмент17" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(2304, 448)
+[node name="Сегмент17" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2048, 448)
 
 [node name="Сегмент18" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2176, 448)
+
+[node name="Сегмент19" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2304, 448)
+
+[node name="Сегмент20" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
 position = Vector2(2432, 448)
 
-[node name="Сегмент19" parent="Уровень/Дорога" instance=ExtResource("r_slope_u")]
-position = Vector2(2560, 324)
-
-[node name="Сегмент20" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(2816, 328)
-
-[node name="Сегмент21" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(2944, 328)
+[node name="Сегмент21" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2560, 448)
 
 [node name="Сегмент22" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(3072, 328)
+position = Vector2(2688, 448)
 
-[node name="Сегмент23" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(3200, 328)
+[node name="Сегмент23" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2816, 448)
 
-[node name="Сегмент24" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(3328, 328)
+[node name="Сегмент24" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(2944, 448)
 
 [node name="Сегмент25" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(3456, 328)
+position = Vector2(3072, 448)
 
-[node name="Сегмент26" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(3584, 328)
+[node name="Сегмент26" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(3200, 448)
 
-[node name="Сегмент27" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(3712, 328)
+[node name="Сегмент27" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(3328, 448)
 
-[node name="Сегмент28" parent="Уровень/Дорога" instance=ExtResource("r_slope_d")]
-position = Vector2(3840, 324)
+[node name="Сегмент28" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(3456, 448)
 
 [node name="Сегмент29" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(4096, 448)
+position = Vector2(3584, 448)
 
-[node name="Сегмент30" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(4224, 448)
+[node name="Сегмент30" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(3712, 448)
 
-[node name="Сегмент31" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(4352, 448)
+[node name="Сегмент31" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(3840, 448)
 
 [node name="Сегмент32" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(4480, 448)
+position = Vector2(3968, 448)
 
-[node name="Сегмент33" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(4608, 448)
+[node name="Сегмент33" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4096, 448)
 
-[node name="Сегмент34" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(4736, 448)
+[node name="Сегмент34" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4224, 448)
 
-[node name="Сегмент35" parent="Уровень/Дорога" instance=ExtResource("r_slope_d")]
-position = Vector2(4864, 444)
+[node name="Сегмент35" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4352, 448)
 
 [node name="Сегмент36" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(5120, 568)
+position = Vector2(4480, 448)
 
-[node name="Сегмент37" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(5248, 568)
+[node name="Сегмент37" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4608, 448)
 
-[node name="Сегмент38" parent="Уровень/Дорога" instance=ExtResource("r_slope_u")]
-position = Vector2(5376, 444)
+[node name="Сегмент38" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4736, 448)
 
-[node name="Сегмент39" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(5632, 448)
+[node name="Сегмент39" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(4864, 448)
 
 [node name="Сегмент40" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(5760, 448)
+position = Vector2(4992, 448)
 
-[node name="Сегмент41" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(5888, 448)
+[node name="Сегмент41" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5120, 448)
 
-[node name="Сегмент42" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(6016, 448)
+[node name="Сегмент42" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5248, 448)
 
-[node name="Сегмент43" parent="Уровень/Дорога" instance=ExtResource("r_cap_r")]
-position = Vector2(6144, 446)
+[node name="Сегмент43" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5376, 448)
 
-[node name="Сегмент44" parent="Уровень/Дорога" instance=ExtResource("p_platform")]
-position = Vector2(6245, 484)
+[node name="Сегмент44" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5504, 448)
 
-[node name="Сегмент45" parent="Уровень/Дорога" instance=ExtResource("r_cap_l")]
-position = Vector2(6293, 446)
+[node name="Сегмент45" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5632, 448)
 
 [node name="Сегмент46" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(6346, 448)
+position = Vector2(5760, 448)
 
-[node name="Сегмент47" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(6474, 448)
+[node name="Сегмент47" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(5888, 448)
 
-[node name="Сегмент48" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(6602, 448)
+[node name="Сегмент48" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6016, 448)
 
 [node name="Сегмент49" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(6730, 448)
+position = Vector2(6144, 448)
 
-[node name="Сегмент50" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(6858, 448)
+[node name="Сегмент50" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6272, 448)
 
-[node name="Сегмент51" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(6986, 448)
+[node name="Сегмент51" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6400, 448)
 
-[node name="Сегмент52" parent="Уровень/Дорога" instance=ExtResource("r_slope_u")]
-position = Vector2(7114, 324)
+[node name="Сегмент52" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6528, 448)
 
 [node name="Сегмент53" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(7370, 328)
+position = Vector2(6656, 448)
 
-[node name="Сегмент54" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(7498, 328)
+[node name="Сегмент54" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6784, 448)
 
-[node name="Сегмент55" parent="Уровень/Дорога" instance=ExtResource("r_slope_d")]
-position = Vector2(7626, 324)
+[node name="Сегмент55" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(6912, 448)
 
-[node name="Сегмент56" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(7882, 448)
+[node name="Сегмент56" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7040, 448)
 
 [node name="Сегмент57" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(8010, 448)
+position = Vector2(7168, 448)
 
-[node name="Сегмент58" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(8138, 448)
+[node name="Сегмент58" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7296, 448)
 
-[node name="Сегмент59" parent="Уровень/Дорога" instance=ExtResource("r_flat_c")]
-position = Vector2(8266, 448)
+[node name="Сегмент59" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7424, 448)
 
 [node name="Сегмент60" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
-position = Vector2(8394, 448)
+position = Vector2(7552, 448)
 
-[node name="Сегмент61" parent="Уровень/Дорога" instance=ExtResource("r_flat_b")]
-position = Vector2(8522, 448)
+[node name="Сегмент61" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7680, 448)
 
-[node name="Сегмент62" parent="Уровень/Дорога" instance=ExtResource("r_cap_r")]
-position = Vector2(8650, 446)
+[node name="Сегмент62" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7808, 448)
+
+[node name="Сегмент63" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(7936, 448)
+
+[node name="Сегмент64" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(8064, 448)
+
+[node name="Сегмент65" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(8192, 448)
+
+[node name="Сегмент66" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(8320, 448)
+
+[node name="Сегмент67" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(8448, 448)
+
+[node name="Сегмент68" parent="Уровень/Дорога" instance=ExtResource("r_flat_a")]
+position = Vector2(8576, 448)
 
 [node name="Уступы" type="Node2D" parent="Уровень"]
 z_index = 1
@@ -387,7 +399,7 @@ z_index = 1
 z_as_relative = false
 
 [node name="ЗнакДороги" parent="Уровень/Чекпоинты" instance=ExtResource("p_checkpoint")]
-position = Vector2(3300, 330)
+position = Vector2(3300, 450)
 
 [node name="ТочкиСовуна" type="Node2D" parent="Уровень"]
 z_index = 1
@@ -397,7 +409,7 @@ z_as_relative = false
 
 [node name="Вода" type="TileMapLayer" parent="Уровень"]
 position = Vector2(0, 2)
-tile_map_data = PackedByteArray(0, 0, -100, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -100, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -99, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -99, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -98, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -98, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -97, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -97, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -96, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -96, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -95, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -95, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -94, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -94, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -93, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -93, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -92, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -92, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -91, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -91, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -90, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -90, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0, -89, 0, 16, 0, 1, 0, 0, 0, 0, 0, 0, 0, -89, 0, 17, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+tile_map_data = PackedByteArray(0, 0)
 z_index = 2
 z_as_relative = false
 tile_set = ExtResource("tileset")
