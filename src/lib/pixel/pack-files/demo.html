@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8" />
+<title>Cozy demo — WASD / стрелки</title>
+<body style="margin:0;background:#111;overflow:hidden">
+<canvas id="game"></canvas>
+<script src="data.js"></script>
+<script>
+  // Minimal engine core: tilemap, animation, y-sorted props, camera, collision.
+  const { tileset, props, map, hero } = window.GAME_DATA;
+  const T = tileset.tileSize;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const keys = {};
+  addEventListener('keydown', (e) => { keys[e.code] = true; });
+  addEventListener('keyup', (e) => { keys[e.code] = false; });
+  const load = (src) => new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+
+  const blocked = (x, y) => {
+    const cx = Math.floor(x / T), cy = Math.floor(y / T);
+    return cx < 0 || cy < 0 || cx >= map.width || cy >= map.height || map.collision[cy][cx] === 1;
+  };
+  const free = [];
+  map.collision.forEach((row, y) => row.forEach((b, x) => { if (!b) free.push({ x, y }); }));
+  free.sort((a, b) => Math.hypot(a.x - map.width / 2, a.y - map.height / 2) - Math.hypot(b.x - map.width / 2, b.y - map.height / 2));
+  const start = free[0] || { x: 0, y: 0 };
+  const player = { x: (start.x + 0.5) * T, y: (start.y + 0.5) * T };
+
+  Promise.all([load(tileset.image), load(hero), ...props.map((p) => load(p.image))]).then(([atlas, heroImage, ...sprites]) => {
+    let face = 1;
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      const dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+      const under = map.vertices[Math.round(player.y / T)]?.[Math.round(player.x / T)] ?? 0;
+      const step = (T * 5 * dt * (tileset.terrains[under].speed || 1)) / (Math.hypot(dx, dy) || 1);
+      if (!blocked(player.x + dx * step, player.y)) player.x += dx * step;
+      if (!blocked(player.x, player.y + dy * step)) player.y += dy * step;
+
+      const zoom = Math.max(1, Math.round(64 / T));
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+      ctx.imageSmoothingEnabled = false;
+      ctx.scale(zoom, zoom);
+      ctx.translate(Math.round(innerWidth / zoom / 2 - player.x), Math.round(innerHeight / zoom / 2 - player.y));
+      const cells = map.frames[Math.floor(now / tileset.frameMs) % tileset.frames];
+      const pitch = T + tileset.spacing;
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++)
+          for (const id of cells[y][x])
+            ctx.drawImage(atlas,
+              tileset.margin + (id % tileset.columns) * pitch, tileset.margin + Math.floor(id / tileset.columns) * pitch,
+              T, T, x * T, y * T, T, T);
+
+      if (dx) face = dx;
+      const drawPlayer = () => {
+        ctx.save();
+        ctx.translate(Math.round(player.x), Math.round(player.y + T / 4));
+        ctx.scale(face, 1);
+        ctx.drawImage(heroImage, -Math.round(heroImage.width / 2), -heroImage.height);
+        ctx.restore();
+      };
+      let drawn = false;
+      for (let y = 0; y < map.height; y++) {
+        if (!drawn && player.y < (y + 1) * T) { drawPlayer(); drawn = true; }
+        for (let x = 0; x < map.width; x++) {
+          const i = map.objects[y][x];
+          if (i < 0) continue;
+          const p = props[i], k = T / 32;
+          const even = p.foot % 2 === 0 ? T / 2 : 0;
+          ctx.drawImage(sprites[i], Math.round((x + 0.5) * T + even - (p.w * k) / 2), Math.round((y + 1) * T - p.h * k + 2 * k));
+        }
+      }
+      if (!drawn) drawPlayer();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+</script>
+</body>
+</html>

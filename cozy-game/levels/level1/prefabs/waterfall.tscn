@@ -1,0 +1,67 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://levels/level1/layout/falls.png" id="1_tex"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0"]
+atlas = ExtResource("1_tex")
+region = Rect2(0, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1"]
+atlas = ExtResource("1_tex")
+region = Rect2(1056, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2"]
+atlas = ExtResource("1_tex")
+region = Rect2(2112, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3"]
+atlas = ExtResource("1_tex")
+region = Rect2(3168, 0, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4"]
+atlas = ExtResource("1_tex")
+region = Rect2(0, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5"]
+atlas = ExtResource("1_tex")
+region = Rect2(1056, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6"]
+atlas = ExtResource("1_tex")
+region = Rect2(2112, 516, 1056, 516)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7"]
+atlas = ExtResource("1_tex")
+region = Rect2(3168, 516, 1056, 516)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_main"]
+animations = [{
+"frames": [{"duration": 1.0,
+"texture": SubResource("AtlasTexture_0")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_1")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_2")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_3")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_4")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_5")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_6")
+}, {"duration": 1.0,
+"texture": SubResource("AtlasTexture_7")
+}],
+"loop": true,
+"name": &"default",
+"speed": 12.0
+}]
+
+[node name="Waterfall" type="AnimatedSprite2D"]
+centered = false
+offset = Vector2(-528, -516)
+scale = Vector2(0.35, 0.35)
+sprite_frames = SubResource("SpriteFrames_main")
+animation = &"default"
+autoplay = "default"

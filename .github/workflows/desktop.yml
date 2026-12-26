@@ -1,0 +1,52 @@
+name: Desktop app (Windows)
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run dist:win
+      - name: Smoke test the packaged app
+        shell: pwsh
+        run: |
+          $env:TILEFORGE_SMOKE_TEST = "$env:RUNNER_TEMP\smoke.txt"
+          $p = Start-Process release\win-unpacked\TileForge.exe -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "app did not exit" }
+          $result = Get-Content $env:TILEFORGE_SMOKE_TEST -Raw
+          Write-Output "::notice title=Smoke test::$result"
+          if ($p.ExitCode -ne 0) { throw $result }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TileForge-Windows
+          path: release/TileForge-*.exe
+          if-no-files-found: error
+
+  release:
+    # tags like v1.0.0 also publish the .exe files on the Releases page
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TileForge-Windows
+      - run: gh release create "$GITHUB_REF_NAME" *.exe --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

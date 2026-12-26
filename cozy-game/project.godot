@@ -1,0 +1,29 @@
+; Engine configuration file (Godot 4.6)
+config_version=5
+
+[application]
+
+config/name="Echo Tree"
+run/main_scene="res://levels/intro/intro.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="fractional"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+2d/snap/snap_2d_transforms_to_pixel=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/owl_inspector/plugin.cfg")

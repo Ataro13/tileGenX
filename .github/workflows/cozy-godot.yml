@@ -1,0 +1,106 @@
+name: Cozy game (Godot)
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths: ['cozy-game/**', '.github/workflows/cozy-godot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          v=4.6.2-stable
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/$v/Godot_v${v}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${v}_linux.x86_64" "$RUNNER_TEMP/godot"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+      - name: Check the hero and the level
+        run: |
+          set +e
+          timeout 200 "$RUNNER_TEMP/godot" --headless --path cozy-game --import > run.log 2>&1
+          timeout 200 xvfb-run -a "$RUNNER_TEMP/godot" --path cozy-game --rendering-driver opengl3 \
+            --audio-driver Dummy --fixed-fps 60 res://tools/check.tscn >> run.log 2>&1
+          code=$?
+          cat run.log
+          report() { sed -z 's/%/%25/g; s/\n/%0A/g'; }
+          echo "::notice title=check::exit $code%0A$(grep -E 'FAIL|CHECK done' run.log | report)"
+          errors=$(grep -A3 -E '(SCRIPT |Parse |^)ERROR' run.log | head -40)
+          if [ -n "$errors" ]; then echo "::error title=godot errors::$(echo "$errors" | report)"; fi
+          [ $code -eq 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error' run.log
+      - name: Screenshot slide
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_slide.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_slide.%02d::%s\n", NR, $0 }'
+      - name: Screenshot tunnel
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_tunnel.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_tunnel.%02d::%s\n", NR, $0 }'
+      - name: Screenshot ledge
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_ledge.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_ledge.%02d::%s\n", NR, $0 }'
+      - name: Screenshot slots
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_slots.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_slots.%02d::%s\n", NR, $0 }'
+      - name: Screenshot level
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_level.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_level.%02d::%s\n", NR, $0 }'
+      - name: Screenshot pause
+        if: always()
+        run: |
+          g=$(ls ~/.local/share/godot/app_userdata/*/shot_pause.jpg 2>/dev/null) || exit 0
+          base64 -w0 "$g" | fold -w 4000 | head -20 | awk '{ printf "::notice title=shot_pause.%02d::%s\n", NR, $0 }'
+      # Opens level1.tscn in the real editor with the ground layer selected and takes a picture.
+      - name: Picture of the editor
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          mkdir -p cozy-game/addons/shot
+          printf '[plugin]\nname="shot"\ndescription=""\nauthor=""\nversion="1"\nscript="shot.gd"\n' > cozy-game/addons/shot/plugin.cfg
+          cat > cozy-game/addons/shot/shot.gd <<'GD'
+          @tool
+          extends EditorPlugin
+
+          func _enter_tree() -> void:
+          	get_tree().create_timer(8.0).timeout.connect(_open)
+
+          func _open() -> void:
+          	EditorInterface.open_scene_from_path("res://levels/level1/level1.tscn")
+          	await get_tree().create_timer(4.0).timeout
+          	var layer := EditorInterface.get_edited_scene_root().get_node("Уровень/Земля")
+          	EditorInterface.get_selection().clear()
+          	EditorInterface.get_selection().add_node(layer)
+          	EditorInterface.edit_node(layer)
+          	EditorInterface.set_main_screen_editor("2D")
+          	await get_tree().create_timer(2.0).timeout
+          	var key := InputEventKey.new()
+          	key.keycode = KEY_F
+          	key.pressed = true
+          	Input.parse_input_event(key)
+          	print("EDITOR ready")
+          GD
+          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/shot/plugin.cfg")\n' >> cozy-game/project.godot
+          cat > editor.sh <<'SH'
+          "$RUNNER_TEMP/godot" --path cozy-game --editor --rendering-driver opengl3 --audio-driver Dummy --resolution 1600x900 --position 0,0 > editor.log 2>&1 &
+          sleep 40
+          import -window root -resize 960x540 editor.jpg
+          kill $!
+          SH
+          timeout 90 xvfb-run -a -s "-screen 0 1600x900x24" bash editor.sh
+          echo "::notice title=editorlog::$(grep -A2 -E 'EDITOR|ERROR|WARNING' editor.log | head -30 | sed -z 's/%/%25/g; s/\n/%0A/g')"
+          convert editor.jpg -crop 960x270+0+270 -quality 45 editor_b.jpg
+          base64 -w0 editor_b.jpg | fold -w 4000 | head -9 | awk '{ printf "::notice title=shot_editorb.%02d::%s\n", NR, $0 }'
