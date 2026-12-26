@@ -1,0 +1,59 @@
+[gd_resource type="TileSet" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://levels/level1/tiles/water.png" id="water"]
+
+[sub_resource type="TileSetAtlasSource" id="water_source"]
+resource_name = "Вода"
+texture = ExtResource("water")
+texture_region_size = Vector2i(32, 32)
+0:0/animation_speed = 7.0
+0:0/animation_frames_count = 8
+0:0/animation_frame_0/duration = 1.0
+0:0/animation_frame_1/duration = 1.0
+0:0/animation_frame_2/duration = 1.0
+0:0/animation_frame_3/duration = 1.0
+0:0/animation_frame_4/duration = 1.0
+0:0/animation_frame_5/duration = 1.0
+0:0/animation_frame_6/duration = 1.0
+0:0/animation_frame_7/duration = 1.0
+0:0/0 = 0
+0:0/0/terrain_set = 0
+0:0/0/terrain = 0
+0:0/0/terrains_peering_bit/right_side = 0
+0:0/0/terrains_peering_bit/bottom_side = 0
+0:0/0/terrains_peering_bit/left_side = 0
+0:0/0/custom_data_0 = 2
+0:1/animation_speed = 7.0
+0:1/animation_frames_count = 8
+0:1/animation_frame_0/duration = 1.0
+0:1/animation_frame_1/duration = 1.0
+0:1/animation_frame_2/duration = 1.0
+0:1/animation_frame_3/duration = 1.0
+0:1/animation_frame_4/duration = 1.0
+0:1/animation_frame_5/duration = 1.0
+0:1/animation_frame_6/duration = 1.0
+0:1/animation_frame_7/duration = 1.0
+0:1/0 = 0
+0:1/0/terrain_set = 0
+0:1/0/terrain = 0
+0:1/0/terrains_peering_bit/top_side = 0
+0:1/0/terrains_peering_bit/right_side = 0
+0:1/0/terrains_peering_bit/bottom_side = 0
+0:1/0/terrains_peering_bit/left_side = 0
+0:1/0/custom_data_0 = 2
+
+[resource]
+tile_size = Vector2i(32, 32)
+terrain_set_0/mode = 2
+terrain_set_0/terrain_0/name = "Вода"
+terrain_set_0/terrain_0/color = Color(0.2, 0.7, 0.9, 1)
+custom_data_layer_0/name = "kind"
+custom_data_layer_0/type = 2
+custom_data_layer_1/name = "left"
+custom_data_layer_1/type = 3
+custom_data_layer_2/name = "right"
+custom_data_layer_2/type = 3
+custom_data_layer_3/name = "slide"
+custom_data_layer_3/type = 1
+
+sources/1 = SubResource("water_source")

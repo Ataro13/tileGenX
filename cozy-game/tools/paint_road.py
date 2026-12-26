@@ -1,186 +1,263 @@
 #!/usr/bin/env python3
-"""Paints the long road into levels/level1/level1.tscn (layers Земля and Вода).
+"""Paints the long road into levels/level1/level1.tscn as SPRITE prefabs.
 
     python3 tools/paint_road.py
 
-The profile: a flat start, a gentle descent to a lowland, a long climb to a
-hilltop plateau, a steep grass ramp down, a pond in a hollow, a rise, a leap
-over a pit with a wooden ledge, a final hilltop and a gentle way down.
+The road is built the Dead Forest way: painted terrain sprites (converted in
+tools/build_road_art.py) laid along the profile — flat strip segments, slope
+wedges with stepped collision, end caps — under a new "Дорога" group. No tiles
+on the road: the Земля/Фон layers are emptied; the pond keeps its animated
+water tiles on Вода (the sink mechanic reads them).
 
-    soft  start -> descent -> lowland -> climb -> hilltop -> steep drop ->
-          pond -> rise -> leap -> hilltop -> descent -> end
+Profile: flat start -> slope down -> lowland -> climb -> hilltop -> drop ->
+pond approach -> pond -> rise -> leap over a pit (wooden platform between two
+end caps) -> last hilltop -> gentle descent -> end cap.
 
-Tiles come from the road set (tools/build_tiles.py); the painter reads the
-atlas positions from the same build, varies the alternative tile per cell with
-a fixed seed, and writes Godot's tile_map_data (uint16 count + int16 cells
-[alt, x, y, source, atlas_x, atlas_y]) into the two layers. Everything else in
-the scene stays untouched.
+The painter is re-runnable: it removes its own previous output (the Дорога
+group, its instances, the managed ext_resources and decor instances) first.
+It also renders prefabs/road/road_preview.png from the placements.
 """
-import random
+import re
 import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_tiles as bt
+import build_road_art as bra
 
 SCENE = Path(__file__).resolve().parent.parent / "levels" / "level1" / "level1.tscn"
-BOTTOM = 21                      # the earth body under the road ends at this row
-DOWN_Q = [("slope", 0, 8), ("slope", 8, 16), ("slope", 16, 24), ("slope", 24, 32)]
-UP_Q = [("slope", 32, 24), ("slope", 24, 16), ("slope", 16, 8), ("slope", 8, 0)]
+PREFAB_DIR = Path(__file__).resolve().parent.parent / "levels" / "level1" / "prefabs"
+MANAGED_EXT = {"r_flat_a", "r_flat_b", "r_flat_c", "r_slope_d", "r_slope_u",
+               "r_cap_l", "r_cap_r", "p_platform", "p_checkpoint", "p_torch",
+               "p_mushrooms", "p_flowers", "p_grass"}
+DECOR_NAMES = {"ЗнакДороги", "ФакелДороги", "ГрибыДороги", "ЦветыДороги",
+               "ТраваДороги", "ЦветыДороги2", "ПрыжокПровал"}
 
 
-def build_profile():
-    """The road as one surface ribbon (Dead Forest style): tiles only along the
-    walking line, no filling below. Under the ribbon the Фон layer gets a dark
-    earth silhouette (walk-through backdrop), except over the open pit."""
-    ground, water, fon = {}, {}, {}
-    surf = {}
+def build_placements(cfg):
+    """Returns (placements, decor, water_cells): placements are (ext_id, x, y)
+    node top-left/origin positions in world pixels."""
+    seg_w, seg_surf = cfg["strip_w"], cfg["strip_surf"]
+    drop = round(cfg["slope_drop"])
+    slope_y0, slope_y1 = round(cfg["slope_y0"]), round(cfg["slope_y1"])
+    cap_w, cap_surf = cfg["cap_w"], cfg["cap_surf"]
+    flats = ["r_flat_a", "r_flat_b", "r_flat_c"]
+    placements = []
+    state = {"x": 0, "n": 0}
 
-    def put(x, y, key):
-        ground[(x, y)] = key
+    def flat(count, surf):
+        for _ in range(count):
+            placements.append((flats[state["n"] % 3], state["x"], surf - seg_surf))
+            state["x"] += seg_w
+            state["n"] += 1
 
-    def ribbonrun(x0, x1, row):
-        for x in range(x0, x1 + 1):
-            put(x, row, ("road", ("ribbon",)))
-            surf[x] = row
+    def slope_down(surf_top):
+        placements.append(("r_slope_d", state["x"], surf_top - slope_y0))
+        state["x"] += cfg["slope_w"]
+        return surf_top + drop
 
-    def qchain(x0, row, kinds):
-        for i, kind in enumerate(kinds):
-            put(x0 + i, row, ("road", kind))
-            surf[x0 + i] = row
+    def slope_up(surf_bottom):
+        placements.append(("r_slope_u", state["x"], surf_bottom - slope_y1))
+        state["x"] += cfg["slope_w"]
+        return surf_bottom - drop
 
-    def slope_at(x, row, name):
-        put(x, row, ("slope", name, False))
-        surf[x] = row
+    def cap(ext_id, surf):
+        placements.append((ext_id, state["x"], surf - cap_surf))
+        state["x"] += cap_w
 
-    def cap_at(x, row, side):
-        put(x, row, ("road", ("cap", side, 0, 31)))
-        surf[x] = row
+    flat(8, 450)                      # start (Старт stands on y=450)
+    surf = slope_down(450)            # -> 570 lowland
+    flat(6, surf)
+    surf = slope_up(surf)             # -> 450
+    flat(2, surf)
+    surf = slope_up(surf)             # -> 330 hilltop
+    flat(8, surf)
+    surf = slope_down(surf)           # -> 450
+    flat(6, surf)
+    slope_at = state["x"]
+    surf = slope_down(surf)           # -> 570, into the pond
+    flat(2, surf)                     # pond floor
+    pond_floor_x = state["x"] - 2 * seg_w
+    surf = slope_up(surf)             # -> 450, out of the pond
+    flat(4, surf)
+    cap("r_cap_r", surf)              # the leap: road ends over a pit
+    pit_x0 = state["x"]
+    placements.append(("p_platform", pit_x0 + 48, surf + 34))
+    state["x"] += 96
+    cap("r_cap_l", surf)
+    flat(6, surf)
+    surf = slope_up(surf)             # -> 330 last hilltop
+    flat(2, surf)
+    surf = slope_down(surf)           # -> 450
+    flat(6, surf)
+    cap("r_cap_r", surf)
 
-    ribbonrun(0, 34, 14)                     # start flat (surface y = 450 at Старт)
-    qchain(35, 14, DOWN_Q)                   # gentle descent 14 -> 15
-    qchain(39, 15, DOWN_Q)                   # ... -> 16
-    ribbonrun(43, 78, 16)                    # lowland
-    for i in range(5):                       # the long climb, 16 -> 11
-        qchain(79 + 4 * i, 15 - i, UP_Q)
-    ribbonrun(99, 118, 11)                   # hilltop plateau
-    slope_at(119, 11, "down45")              # steep grass ramp down
-    slope_at(120, 12, "down45")
-    slope_at(121, 13, "down45")
-    ribbonrun(122, 146, 14)
-    qchain(147, 14, DOWN_Q)                  # down to the pond hollow
-    qchain(151, 15, DOWN_Q)
-    ribbonrun(155, 158, 16)                  # west bank
-    slope_at(159, 16, "down45")              # into the water
-    ribbonrun(160, 171, 18)                  # pond floor
-    for x in range(160, 172):
-        water[(x, 16)] = ("water_surface",)
-        water[(x, 17)] = ("water_fill",)
-    slope_at(172, 17, "up45")                # out of the water
-    slope_at(173, 16, "up45")
-    ribbonrun(174, 186, 16)                  # east bank and the rise
-    qchain(187, 15, UP_Q)
-    qchain(191, 14, UP_Q)
-    ribbonrun(195, 213, 14)
-    cap_at(214, 14, "R")                     # the leap: road ends over a pit
-    for i in range(3):
-        put(215 + i, 15, ("ledge", "wood", i))
-    cap_at(218, 14, "L")
-    ribbonrun(219, 248, 14)
-    qchain(249, 13, UP_Q)                    # final rise 14 -> 12
-    qchain(253, 12, UP_Q)
-    ribbonrun(257, 284, 12)                  # last hilltop
-    qchain(285, 12, DOWN_Q)                  # gentle way down
-    qchain(289, 13, DOWN_Q)
-    ribbonrun(293, 307, 14)
-    cap_at(308, 14, "R")
-    # roadside decor (walk-through kind 3 tiles on the row above the surface)
-    for x, y, name in ((104, 10, "flowers_a"), (120, 10, "tuft"), (150, 13, "lantern"),
-                       (60, 15, "mushrooms"), (176, 15, "fern_patch"), (276, 11, "signpost"),
-                       (282, 11, "lantern"), (300, 13, "signpost"), (20, 13, "flowers_b")):
-        ground[(x, y)] = ("extra", name)
-    # dark earth silhouette under the ribbon on Фон (the leap pit stays open)
-    for x, row in surf.items():
-        if 215 <= x <= 217:
-            continue
-        for y in range(row + 1, BOTTOM + 1):
-            fon[(x, y)] = ("bg", "earth")
-    return ground, water, fon
+    hill_y = 450 - drop
+    decor = [
+        ("p_checkpoint", "ЗнакДороги", "Уровень/Чекпоинты", 3300, hill_y),
+        ("p_torch", "ФакелДороги", "Уровень/Декор", 4840, 450),
+        ("p_mushrooms", "ГрибыДороги", "Уровень/Декор", 1700, 450 + drop),
+        ("p_flowers", "ЦветыДороги", "Уровень/Декор", 700, 450),
+        ("p_grass", "ТраваДороги", "Уровень/Декор", 2900, hill_y),
+        ("p_flowers", "ЦветыДороги2", "Уровень/Декор", 8200, 450),
+    ]
+    # pond water tiles (Вода layer, rows 16 surface / 17 fill, source 1)
+    cross_x = slope_at + (514 - 450) / drop * cfg["slope_w"]
+    gx0 = int(cross_x // 32)
+    gx1 = int((pond_floor_x + 2 * seg_w - 1) // 32)
+    water_cells = []
+    for gx in range(gx0, gx1 + 1):
+        water_cells.append((gx, 16, 1, 0, 0, 0))
+        water_cells.append((gx, 17, 1, 0, 1, 0))
+    return placements, decor, water_cells, state["x"]
 
 
-def encode(cells):
-    """cells: (x, y, source, ax, ay, alt) -> PackedByteArray bytes, Godot format:
-    a uint16 format id (0), then per cell six int16: x, y, source, atlas_x,
-    atlas_y, alternative (three packed uint32s in the engine)."""
+def encode_water(cells):
     out = [0]
     for x, y, source, ax, ay, alt in cells:
         out += [x, y, source, ax, ay, alt]
     return struct.pack("<%dh" % len(out), *out)
 
 
-def insert_layer_data(text, layer_name, data_bytes):
-    header = f'[node name="{layer_name}" type="TileMapLayer" parent="Уровень"]'
-    start = text.index(header)
-    end = text.index("\n[node", start)
-    block = text[start:end]
-    values = ", ".join(str(b if b < 128 else b - 256) for b in data_bytes)
-    line = f"tile_map_data = PackedByteArray({values})"
-    # drop any previous tile_map_data of this layer, then insert after position
-    import re
-    block = re.sub(r"tile_map_data = PackedByteArray\([^)]*\)\n", "", block, count=1, flags=re.S)
-    pos_end = block.index("\n", block.index("position =")) + 1
-    block = block[:pos_end] + line + "\n" + block[pos_end:]
-    return text[:start] + block + text[end:]
+def block_name_parent(header):
+    m = re.search(r'name="([^"]+)"', header)
+    p = re.search(r'parent="([^"]+)"', header)
+    return (m.group(1) if m else ""), (p.group(1) if p else "")
+
+
+def split_blocks(lines):
+    preamble, blocks, cur = [], [], None
+    for ln in lines:
+        if ln.startswith("[node "):
+            if cur is not None:
+                blocks.append(cur)
+            cur = [ln]
+        elif cur is None:
+            preamble.append(ln)
+        else:
+            cur.append(ln)
+    if cur is not None:
+        blocks.append(cur)
+    return preamble, blocks
+
+
+def instance_block(name, parent, ext_id, pos):
+    return [f'[node name="{name}" parent="{parent}" instance=ExtResource("{ext_id}")]',
+            f"position = Vector2({pos[0]}, {pos[1]})", ""]
 
 
 def main():
-    _, _, _, tiles = bt.build()
-    rng = random.Random(20251226)
-    variants = {}
-    atlas = {}
-    for t in tiles:
-        name = t["name"]
-        if name[0] == "road":
-            key = ("road", name[1])
-            variants[key] = variants.get(key, 0) + 1
-            atlas.setdefault(key, []).append((t["source"], t["at"]))
-        elif name[0] == "slope":
-            atlas.setdefault(("slope", name[1], name[2]), []).append((t["source"], t["at"]))
-        elif name[0] == "ledge":
-            atlas.setdefault(("ledge", name[1], name[2]), []).append((t["source"], t["at"]))
-        elif name[0] == "extra":
-            atlas.setdefault(("extra", name[1]), []).append((t["source"], t["at"]))
-        elif name[0] == "bg":
-            atlas.setdefault(("bg", name[1]), []).append((t["source"], t["at"]))
+    cfg = bra.build()
+    placements, decor, water_cells, end_x = build_placements(cfg)
 
-    ground_profile, water_profile, fon_profile = build_profile()
-    ground_cells, water_cells = [], []
-    for (x, y), key in sorted(ground_profile.items()):
-        spots = atlas[key]
-        # every variant is its own atlas cell with alternative 0 (like the fixture):
-        # pick a variant cell at random, the alternative index stays 0
-        source, (ax, ay) = spots[rng.randrange(len(spots))]
-        ground_cells.append((x, y, source, ax, ay, 0))
-    fon_cells = []
-    for (x, y), key in sorted(fon_profile.items()):
-        spots = atlas[key]
-        source, (ax, ay) = spots[rng.randrange(len(spots))]
-        fon_cells.append((x, y, source, ax, ay, 0))
-    for (x, y), key in sorted(water_profile.items()):
-        ay = 0 if key == ("water_surface",) else 1
-        water_cells.append((x, y, 1, 0, ay, 0))
+    lines = SCENE.read_text(encoding="utf-8").split("\n")
+    preamble, blocks = split_blocks(lines)
 
-    text = SCENE.read_text(encoding="utf-8")
-    old_path = 'path="res://levels/level1/tiles/tiles.tres" id="tileset"'
-    new_path = 'path="res://levels/level1/tiles/road/tiles.tres" id="tileset"'
-    assert old_path in text or new_path in text
-    text = text.replace(old_path, new_path, 1)
-    text = insert_layer_data(text, "Земля", encode(ground_cells))
-    text = insert_layer_data(text, "Фон", encode(fon_cells))
-    text = insert_layer_data(text, "Вода", encode(water_cells))
+    # drop managed ext_resources from the preamble
+    def managed_ext(ln):
+        m = re.search(r'id="([^"]+)"', ln)
+        return ln.startswith("[ext_resource") and m and m.group(1) in MANAGED_EXT
+
+    preamble = [ln for ln in preamble if not managed_ext(ln)]
+    text_pre = "\n".join(preamble)
+    text_pre = text_pre.replace('path="res://levels/level1/tiles/road/tiles.tres" id="tileset"',
+                                'path="res://levels/level1/tiles/water.tres" id="tileset"', 1)
+    assert 'tiles/water.tres' in text_pre, "tileset ext_resource not found"
+    new_ext = [
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_a.tscn" id="r_flat_a"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_b.tscn" id="r_flat_b"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_flat_c.tscn" id="r_flat_c"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_down.tscn" id="r_slope_d"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_slope_up.tscn" id="r_slope_u"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_l.tscn" id="r_cap_l"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/road_cap_r.tscn" id="r_cap_r"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/platform.tscn" id="p_platform"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/checkpoint.tscn" id="p_checkpoint"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/torch.tscn" id="p_torch"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/mushrooms.tscn" id="p_mushrooms"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/flowers.tscn" id="p_flowers"]',
+        '[ext_resource type="PackedScene" path="res://levels/level1/prefabs/grass.tscn" id="p_grass"]',
+    ]
+    preamble = text_pre.split("\n") + new_ext + [""]
+
+    # filter blocks: drop our previous road/decor output, clean Земля/Фон/Вода
+    data = ", ".join(str(b if b < 128 else b - 256) for b in encode_water(water_cells))
+    water_line = f"tile_map_data = PackedByteArray({data})"
+    kept = []
+    for block in blocks:
+        name, parent = block_name_parent(block[0])
+        if name == "Дорога" or parent == "Уровень/Дорога" or name in DECOR_NAMES:
+            continue
+        if name in ("Земля", "Фон"):
+            block = [ln for ln in block if not ln.startswith("tile_map_data") and not ln.startswith("tile_set =")]
+        if name == "Вода":
+            block = [ln for ln in block if not ln.startswith("tile_map_data")]
+            for i, ln in enumerate(block):
+                if ln.startswith("position ="):
+                    block.insert(i + 1, water_line)
+                    break
+        kept.append(block)
+    blocks = kept
+
+    def find_group(group_name):
+        for i, block in enumerate(blocks):
+            if block_name_parent(block[0]) == (group_name, "Уровень"):
+                return i
+        raise AssertionError(f"group {group_name} not found")
+
+    # road group right after Земля, instances inside it
+    road_group = ['[node name="Дорога" type="Node2D" parent="Уровень"]',
+                  "z_index = 0", "z_as_relative = false", ""]
+    road_blocks = [instance_block(f"Сегмент{i + 1}", "Уровень/Дорога", ext_id, (x, y))
+                   for i, (ext_id, x, y) in enumerate(placements)]
+    gi = find_group("Земля")
+    blocks[gi + 1:gi + 1] = [road_group] + road_blocks
+
+    # decor into its groups
+    decor_blocks = {}
+    for ext_id, name, parent, x, y in decor:
+        decor_blocks.setdefault(parent, []).append(instance_block(name, parent, ext_id, (x, y)))
+    for parent, blks in decor_blocks.items():
+        group = parent.split("/")[-1]
+        gi = find_group(group)
+        blocks[gi + 1:gi + 1] = blks
+
+    out_lines = preamble + [ln for block in blocks for ln in block]
+    text = "\n".join(out_lines)
+    steps = text.count("[ext_resource") + text.count("[sub_resource") + 1
+    text = re.sub(r"load_steps=\d+", f"load_steps={steps}", text, count=1)
     SCENE.write_text(text, encoding="utf-8")
-    print(f"road painted: {len(ground_cells)} ground cells, {len(fon_cells)} fon cells, {len(water_cells)} water cells")
+    print(f"sprite road painted: {len(placements)} segments + {len(decor)} decor, "
+          f"{len(water_cells)} water cells, road ends at x={end_x}")
+
+    render_preview(cfg, placements)
+
+
+def render_preview(cfg, placements):
+    from PIL import Image, ImageDraw
+    tex_for = {"r_flat_a": "strip_a.png", "r_flat_b": "strip_b.png", "r_flat_c": "strip_c.png",
+               "r_slope_d": "slope_down.png", "r_slope_u": "slope_up.png",
+               "r_cap_l": "cap_l.png", "r_cap_r": "cap_r.png"}
+    y0, y1 = 240, 720
+    img = Image.new("RGBA", (9000, y1 - y0), (30, 36, 72, 255))
+    d = ImageDraw.Draw(img)
+    for gy in range(0, y1 - y0, 160):
+        d.rectangle((0, gy, 9000, gy + 79), fill=(38, 44, 84, 255))
+    water_im = Image.open(PREFAB_DIR.parent / "tiles" / "water.png").convert("RGBA")
+    for ext_id, x, y in placements:
+        if ext_id in tex_for:
+            im = Image.open(PREFAB_DIR / "road" / tex_for[ext_id]).convert("RGBA")
+            img.paste(im, (x, y - y0), im)
+        elif ext_id == "p_platform":
+            im = Image.open(PREFAB_DIR.parent / "training" / "platform.png").convert("RGBA")
+            img.paste(im, (x - 68, y - y0), im)
+    # pond water strip (rows 16-17 -> y 514..578)
+    for gx in range(156, 168):
+        for row in (0, 1):
+            im = water_im.crop((0, row * 32, 32, row * 32 + 32))
+            img.paste(im, (gx * 32, 514 + row * 32 - y0), im)
+    img.save(PREFAB_DIR / "road" / "road_preview.png")
+    print("preview rendered:", img.size)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://levels/level1/prefabs/road/cap_r.png" id="1_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0"]
+size = Vector2(53.0, 12.0)
+
+[node name="RoadCapR" type="StaticBody2D"]
+
+[node name="Картинка" type="Sprite2D" parent="."]
+texture = ExtResource("1_tex")
+centered = false
+
+[node name="Коллизия1" type="CollisionShape2D" parent="."]
+position = Vector2(26, 10)
+shape = SubResource("RectangleShape2D_0")

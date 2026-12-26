@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""The tile set of level 1: one long road with descents and ascents.
+"""LEGACY tile generator, retired: the level road is painted sprites now
+(tools/build_road_art.py + tools/paint_road.py); the blob sets survive
+only in tools/fixture_tiles/ for the mechanics fixture.
+
+The tile set of level 1: one long road with descents and ascents.
 
     python3 tools/build_tiles.py        # safe to run: it does not touch any level
 

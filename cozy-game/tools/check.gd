@@ -687,34 +687,36 @@ func _ready() -> void:
 	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
 	expect(gear_hero.mode == "climb", "a vertical vine lifts her to the canopy")
 	gear.queue_free()
-	# the working scene itself: the painted road, graphics assigned, no placed objects yet
+	# the working scene itself: the painted sprite road, graphics assigned
 	var clean: Node2D = load("res://levels/level1/level1.tscn").instantiate()
 	add_child(clean)
 	clean.set_physics_process(false)
 	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
-	expect(clean_ground.get_used_cells().size() > 300 and clean_water.get_used_cells().size() == 24 \
-			and clean.get_node("Уровень/Фон").get_used_cells().size() > 1000 \
-		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
-		and clean.owl_points.size() == 1, "the working scene holds the painted road and the one template owl point")
+	expect(clean_ground.tile_set == null and clean_ground.get_used_cells().is_empty() \
+			and clean_water.get_used_cells().size() == 24 \
+			and clean.get_node("Уровень/Фон").tile_set == null \
+		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.size() > 50 \
+		and clean.owl_points.size() == 1, "the working scene holds the sprite road (tiles only in the pond) and one template owl point")
+	for sample in [[262.0, 450.0], [3400.0, 330.0], [7000.0, 450.0], [7600.0, 330.0]]:
+		var road_top := 4000.0
+		for isl in clean.islets:
+			if absf(sample[0] - isl.position.x) <= isl.half_width:
+				road_top = minf(road_top, isl.position.y)
+		expect(road_top == sample[1], "the sprite road surface is walkable at x=%s" % sample[0])
 	var road_map := LevelMap.new()
-	road_map.add(clean_ground)
 	road_map.add(clean_water)
-	road_map.add(clean.get_node("Уровень/Фон"))
-	expect(road_map.floor_at(262.0, 449.0) == 450.0, "the road starts flat under Lumi's feet")
-	expect(road_map.floor_at(110.0 * 32.0, 353.0) == 354.0, "the climb reaches the hilltop plateau")
-	expect(road_map.is_water(Vector2(165.0 * 32.0 + 16.0, 16.0 * 32.0 + 18.0)), "the road dips through a pond")
-	expect(road_map.floor_at(270.0 * 32.0, 385.0) == 386.0, "the last hilltop is walkable")
+	expect(road_map.is_water(Vector2(5200.0, 530.0)), "the road dips through a pond")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
 	expect(sky.texture != null and clean.get_node_or_null("Палитра") == null \
-			and clean.find_children("*", "CollisionShape2D", true, false).is_empty() \
-			and clean.find_children("*", "StaticBody2D", true, false).is_empty(), \
-			"and its graphics are assigned, but the scene is clean: no palette, no collisions")
+			and not clean.find_children("*", "StaticBody2D", true, false).is_empty(), \
+			"and its graphics are assigned: parallax pictures and the physical sprite road, no palette")
 	# ready-made prefabs, one per asset: each must load as a usable instance
 	var prefab_names := ["mushroom_trampoline", "vine_vertical", "vine_horizontal", "spikes_wood", \
 		"spikes_stone", "spikes_crystal", "bridge", "beam", "platform", "stump", "star_shard", \
 		"checkpoint", "brambles", "smoke", "blot", "torch", "butterfly_orange", "butterfly_blue", \
-		"waterfall", "grass", "grass_tall", "flowers", "tree", "bush", "ruin", "mushrooms", "boulder", "log"]
+		"waterfall", "grass", "grass_tall", "flowers", "tree", "bush", "ruin", "mushrooms", "boulder", "log", "road_flat_a", "road_flat_b", "road_flat_c", \
+		"road_slope_down", "road_slope_up", "road_cap_l", "road_cap_r"]
 	var prefabs_ok := true
 	for prefab_name in prefab_names:
 		var packed: PackedScene = load("res://levels/level1/prefabs/" + prefab_name + ".tscn")

@@ -178,11 +178,12 @@ func _add_layout() -> void:
 	for child in get_children():
 		_flatten(child, Vector2.ZERO)
 	var ground: TileMapLayer = get_node("Уровень/Земля")
-	var used := ground.get_used_rect()
-	var cell := ground.tile_set.tile_size
-	length = maxf(length, used.end.x * cell.x)
-	bottom = maxi(800, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
-	top = mini(0, used.position.y * cell.y)
+	if ground.tile_set != null:   # the road is sprites now; tiles only if painted by hand
+		var used := ground.get_used_rect()
+		var cell := ground.tile_set.tile_size
+		length = maxf(length, used.end.x * cell.x)
+		bottom = maxi(bottom, used.end.y * cell.y)  # tall painted levels: the camera really goes down there
+		top = mini(top, used.position.y * cell.y)
 	# working objects are picked up wherever they were dropped -- any group,
 	# directly under the root, or inside any group you add yourself.
 	# (Blots under the root Враги are picked up separately in _ready.)
