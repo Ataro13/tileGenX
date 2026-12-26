@@ -140,8 +140,8 @@ func _ready() -> void:
 	var backdrop := TileMapLayer.new()
 	backdrop.name = "Фон"
 	backdrop.tile_set = layer.tile_set
-	backdrop.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))   # a solid ground tile
 	add_child(backdrop)
+	backdrop.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))   # a solid ground tile
 	var backdrop_map := LevelMap.new()
 	backdrop_map.add(backdrop)
 	expect(backdrop_map.columns.is_empty() and backdrop_map.floor_at(112.0, 128.0) == LevelMap.NOTHING, \
@@ -149,8 +149,8 @@ func _ready() -> void:
 	backdrop.queue_free()
 	var ground_only := TileMapLayer.new()
 	ground_only.tile_set = layer.tile_set
-	ground_only.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))
 	add_child(ground_only)
+	ground_only.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))
 	var ground_map := LevelMap.new()
 	ground_map.add(ground_only)
 	expect(ground_map.floor_at(112.0, 96.0) == 96.0, "the same tile on a ground layer is solid")
@@ -171,7 +171,7 @@ func _ready() -> void:
 			shallow = true
 		if data != null and data.get_custom_data("slide"):
 			slippery += 1
-	expect(slope_source.get_tiles_count() >= 28 and shallow and slippery >= 16, "quarter, ice, rock and summer slopes are painted")
+	expect(slope_source.get_tiles_count() >= 34 and shallow and slippery >= 16, "quarter, ice, rock and summer slopes are painted")
 	# no invisible solids in the set: every solid slope tile has a visible picture
 	var slope_image := slope_source.texture.get_image()
 	var invisible_solids := 0
