@@ -37,6 +37,10 @@ var fade := ColorRect.new()
 var sound := Sound.new()
 var down_time := 0.0             # > 0 while Lumi lies fainted
 const DOWN_SECONDS := 2.8
+const SINK_SECONDS := 1.15     # how long she goes under before the water gives her back
+var sink_time := 0.0           # > 0 while she is sinking under the surface
+var sink_speed := 0.0
+var bubble_time := 0.0
 var talents := Talents.new()
 var menu := TalentMenu.new(talents)
 var owl := Owl.new()
@@ -572,6 +576,9 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	if talking():
 		_listen(delta, next or jump or attack)
 		return
+	if sink_time > 0.0:
+		_advance_sink(delta)
+		return
 	if absf(knock) > 5.0:
 		knock *= pow(0.004, delta)
 	var before := hero.position.x
@@ -713,10 +720,78 @@ func _watch_pits() -> void:
 			and absf(map.floor_at(hero.position.x - 40.0, y) - y) < 4.0 \
 			and absf(map.floor_at(hero.position.x + 40.0, y) - y) < 4.0:
 		safe = hero.position
+	if wet and not hero.dead and hero.mode == "" and sink_time <= 0.0:
+		_begin_sink()
+		return
 	if not wet and y < bottom + 60.0:
 		return
+	_water_penalty()
+
+# she hits the surface: a burst of pixel spray, then she goes under
+func _begin_sink() -> void:
+	sink_time = SINK_SECONDS
+	sink_speed = 36.0
+	bubble_time = 0.0
+	knock = 0.0
+	hero.fall_speed = 0.0
+	hero.momentum = 0.0
+	hero.z_index = 0                 # behind the water layer (z 2): she travels under it
+	hero.modulate = Color(0.72, 0.9, 1.08)
+	_splash_at(Vector2(hero.position.x, hero.position.y - 26.0))
+	sound.play("splash", -4.0, randf_range(0.94, 1.06))
+	if hero.player != null and hero.player.has_animation("idle"):
+		hero.player.play("idle")
+
+# while she sinks the world waits: she drifts down behind the water, bubbling,
+# and only then does the water give her back on the bank (the usual heart toll)
+func _advance_sink(delta: float) -> void:
+	sink_time -= delta
+	sink_speed = minf(sink_speed + 300.0 * delta, 80.0)
+	hero.position.y += sink_speed * delta
+	hero.fall_speed = sink_speed
+	bubble_time -= delta
+	if bubble_time <= 0.0:
+		bubble_time = 0.16
+		_splash_at(hero.position + Vector2(0.0, -46.0), true)
+	camera.position.x = clampf(hero.position.x, 480.0, length - 480.0)
+	_follow(delta)
+	if sink_time <= 0.0:
+		sink_time = 0.0
+		sink_speed = 0.0
+		hero.z_index = 1
+		hero.modulate = Color.WHITE
+		_water_penalty()
+
+# a burst of square pixel droplets: spray above the surface, or rising bubbles under it
+func _splash_at(point: Vector2, bubbles := false) -> void:
+	var p := CPUParticles2D.new()
+	p.position = point
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.amount = 10 if bubbles else 44
+	p.lifetime = 0.45 if bubbles else 0.75
+	p.direction = Vector2(0.0, 1.0) if bubbles else Vector2(0.0, -1.0)
+	p.spread = 22.0 if bubbles else 34.0
+	p.gravity = Vector2(0.0, -150.0) if bubbles else Vector2(0.0, 880.0)
+	p.initial_velocity_min = 18.0 if bubbles else 150.0
+	p.initial_velocity_max = 46.0 if bubbles else 340.0
+	p.scale_amount_min = 1.5 if bubbles else 2.0
+	p.scale_amount_max = 3.0 if bubbles else 4.5
+	p.color = Color(0.78, 0.94, 1.0, 0.75) if bubbles else Color(0.62, 0.88, 1.0, 0.95)
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 5.0
+	p.z_index = 1 if bubbles else 3
+	p.z_as_relative = false
+	add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
+
+# the toll for the water (or for falling out of the world): a heart, back to firm ground
+func _water_penalty() -> void:
 	sound.play("hurt")
 	knock = 0.0
+	hero.z_index = 1
+	hero.modulate = Color.WHITE
 	if hero.dead:
 		hero.position = safe
 		return

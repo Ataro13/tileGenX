@@ -106,6 +106,10 @@ func _ready() -> void:
 			picture.save_jpg("user://shot_%s.jpg" % id, 0.3)
 	var put := func(x: float, y := 450.0) -> void:
 		hero.revive()
+		show.sink_time = 0.0
+		show.sink_speed = 0.0
+		hero.z_index = 1
+		hero.modulate = Color.WHITE
 		hero.position = Vector2(x, y)
 		hero.floor_y = y
 		show.camera.position = Vector2(clampf(x, 480.0, show.length - 480.0), clampf(y - 180.0, 270.0, 1100.0))
@@ -342,8 +346,9 @@ func _ready() -> void:
 	# a pit costs a heart and gives the ground back
 	put.call(7440.0)
 	await run.call(2)
-	await run.call(38, 1.0)
-	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0, "a fall into water returns her to the bank")
+	await run.call(100, 0.0)
+	expect(show.sound.played.get("splash", 0) >= 1, "falling into water splashes first")
+	expect(show.health == 2 and hero.position.x < 7500.0 and hero.position.y == 450.0 and show.sink_time == 0.0, "a fall into water returns her to the bank")
 	put.call(7460.0)
 	await run.call(38, 1.0, true)
 	expect(hero.position.x > 7560.0, "the plank helps to cross")
