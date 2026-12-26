@@ -616,6 +616,21 @@ func _ready() -> void:
 	gear_hero.mode = ""
 	gear.tick(1.0 / 60, 0.0, false, false, false)
 	expect(gear.health < health_before, "the wooden spikes hurt")
+	# a placed blot prefab hurts on touch (its body shape, not its centre)
+	var blot_prefab := (load("res://levels/level1/prefabs/blot.tscn") as PackedScene).instantiate() as Blot
+	gear_hero.position = Vector2(shaft.position.x, 400.0)
+	gear_hero.fall_speed = 0.0
+	blot_prefab.position = gear_hero.position
+	gear.add_child(blot_prefab)
+	gear.blots.append(blot_prefab)
+	gear_hero.mode = ""
+	gear_hero.rolling = false
+	gear_hero.dead = false
+	gear.invulnerable = 0.0
+	gear.knock = 0.0
+	var health_before_blot: int = gear.health
+	gear.tick(1.0 / 60, 0.0, false, false, false)
+	expect(gear.health < health_before_blot, "a blot touch costs a heart")
 	gear_hero.position = Vector2(shaft.position.x, 400.0)
 	gear_hero.fall_speed = 0.0
 	gear_hero.mode = ""
@@ -654,9 +669,18 @@ func _ready() -> void:
 		prefabs_ok = prefabs_ok and instance != null
 		instance.free()
 	expect(prefabs_ok, "every asset has a ready prefab that loads")
-	var shroom := (load("res://levels/level1/prefabs/mushroom_trampoline.tscn") as PackedScene).instantiate() as MushroomTrampoline
-	expect(shroom != null and shroom.half_width == 46.0, "the mushroom prefab carries its script and setup")
-	shroom.free()
+	var shroom_root: Node = (load("res://levels/level1/prefabs/mushroom_trampoline.tscn") as PackedScene).instantiate()
+	var shroom := shroom_root.get_node_or_null("Картинка") as MushroomTrampoline
+	expect(shroom != null and shroom.half_width == 46.0 \
+			and shroom.find_children("*", "CollisionShape2D", true, false).size() == 1, \
+			"the mushroom prefab is a root with its scripted picture and cap shape")
+	shroom_root.free()
+	var blot_enemy := (load("res://levels/level1/prefabs/blot.tscn") as PackedScene).instantiate() as Blot
+	expect(blot_enemy != null and blot_enemy.get_node_or_null("Картинка") is Sprite2D \
+			and blot_enemy.find_children("*", "CollisionShape2D", true, false).size() == 1 \
+			and blot_enemy.body_rect().size == Vector2(48, 44), \
+			"the blot prefab is script root + picture + damage shape")
+	blot_enemy.free()
 	var torch := (load("res://levels/level1/prefabs/torch.tscn") as PackedScene).instantiate() as AnimatedSprite2D
 	expect(torch != null and torch.sprite_frames != null and torch.autoplay == "default", "the torch prefab animates on its own")
 	torch.free()

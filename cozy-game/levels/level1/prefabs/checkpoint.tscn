@@ -3,8 +3,10 @@
 [ext_resource type="Texture2D" path="res://levels/level1/training/sign.png" id="1_tex"]
 [ext_resource type="Script" path="res://levels/level1/world/checkpoint.gd" id="2_script"]
 
-[node name="Checkpoint" type="Sprite2D"]
+[node name="Checkpoint" type="Node2D"]
+
+[node name="Картинка" type="Sprite2D" parent="."]
 texture = ExtResource("1_tex")
 centered = false
-offset = Vector2(-25, -78)
+offset = Vector2(-25.0, -78.0)
 script = ExtResource("2_script")

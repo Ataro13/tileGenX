@@ -3,10 +3,12 @@
 [ext_resource type="Texture2D" path="res://levels/level1/training/brambles.png" id="1_tex"]
 [ext_resource type="Script" path="res://levels/level1/training/obstacle.gd" id="2_script"]
 
-[node name="Brambles" type="Sprite2D"]
+[node name="Brambles" type="Node2D"]
+
+[node name="Картинка" type="Sprite2D" parent="."]
 texture = ExtResource("1_tex")
 centered = false
-offset = Vector2(-75, -125)
+offset = Vector2(-75.0, -125.0)
 script = ExtResource("2_script")
 kind = "колючки"
 half_width = 66.0

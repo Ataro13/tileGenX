@@ -1,6 +1,8 @@
 # A "blot of oblivion", the first shadow: a slime of darkness. It creeps about,
 # hops low steps, goes for Lumi when she is near, never walks into water and
-# bursts into sparks after three swipes of the tail.
+# bursts into sparks after three swipes of the tail. The scene is built like any
+# other enemy: this script on the root, a Sprite2D "Картинка" and an Area2D "Урон"
+# with a CollisionShape2D for the body. Touch damage is tested against that shape.
 @tool
 class_name Blot
 extends Node2D
@@ -31,18 +33,49 @@ var last_attack := -1
 var time := 0.0
 var rest := 0.0             # a pause after turning round
 var sparks: Array = []
+var picture: Sprite2D       # the "Картинка" child (made on the spot for bare scenes)
+
+func _enter_tree() -> void:
+	_ensure_picture()
 
 func _ready() -> void:
 	z_index = 1                      # in front of the slope tiles
 	home = position
 	health = max_health
 	time = fmod(position.x, 7.0)    # so that they do not breathe in step
+	_ensure_picture()
+
+# the slime picture: the scene's own "Картинка" child if there is one,
+# otherwise a sprite made here so old bare nodes still look right
+func _ensure_picture() -> Sprite2D:
+	if picture != null and is_instance_valid(picture):
+		return picture
+	picture = get_node_or_null("Картинка") as Sprite2D
+	if picture == null:
+		picture = Sprite2D.new()
+		picture.name = "Картинка"
+		picture.texture = PICTURE
+		picture.centered = false
+		picture.offset = Vector2(-PICTURE.get_width() / 2.0, -PICTURE.get_height() + 2.0)
+		add_child(picture)
+	return picture
+
+# the solid body, from the scene's collision shape when it has one
+func body_rect() -> Rect2:
+	for node in find_children("*", "CollisionShape2D", true, false):
+		var cs := node as CollisionShape2D
+		if cs != null and not cs.disabled and cs.shape is RectangleShape2D:
+			var size := (cs.shape as RectangleShape2D).size
+			return Rect2(cs.global_position - size * 0.5, size)
+	return Rect2(global_position + Vector2(-HALF, -TALL), Vector2(HALF * 2.0, TALL))
 
 # gone without a fight (beaten before the game was saved)
 func vanish() -> void:
 	health = 0
 	away = respawn_time
 	respawns = false
+	if picture != null and is_instance_valid(picture):
+		picture.visible = false
 	queue_redraw()
 
 func alive() -> bool:
@@ -84,6 +117,16 @@ func step(delta: float, map: LevelMap = null, target := Vector2.INF) -> void:
 	elif map != null:
 		_move(delta, map, target)
 	queue_redraw()
+	var pic := _ensure_picture()
+	pic.visible = alive()
+	if pic.visible:
+		var beat := sin(time * (11.0 if chasing else 5.0))
+		var size := Vector2(1.0 + beat * 0.06, 1.0 - beat * 0.08)
+		if not grounded:
+			size = Vector2(0.88, 1.14)
+		pic.scale = size
+		pic.flip_h = direction < 0.0
+		pic.modulate = Color(3.0, 3.0, 3.0) if flash > 0.0 else Color.WHITE
 
 # room for the body at x, with its feet at y
 func _free(map: LevelMap, x: float, y: float) -> bool:
@@ -152,20 +195,12 @@ func _move(delta: float, map: LevelMap, target: Vector2) -> void:
 		fall_speed = 0.0
 		knock = 0.0
 
+# only the effects are drawn here; the body itself is the "Картинка" sprite,
+# so it can be swapped in the editor like any other picture
 func _draw() -> void:
 	if alive():
-		# it breathes, waddles faster when it hunts and stretches when it leaps
-		var beat := sin(time * (11.0 if chasing else 5.0))
-		var size := Vector2(1.0 + beat * 0.06, 1.0 - beat * 0.08)
-		if not grounded:
-			size = Vector2(0.88, 1.14)
-		var half := PICTURE.get_width() / 2.0
-		draw_set_transform(Vector2(0, 2), 0.0, Vector2(size.x * (1.0 if direction > 0.0 else -1.0), size.y))
 		if chasing:
 			draw_circle(Vector2(0, -24), 34.0, Color(0.55, 0.3, 0.85, 0.16))
-		var tint := Color(3.0, 3.0, 3.0) if flash > 0.0 else Color.WHITE
-		draw_texture(PICTURE, Vector2(-half, -PICTURE.get_height()), tint)
-		draw_set_transform(Vector2.ZERO)
 		for i in 3:     # wisps of dark smoke
 			var age := fmod(time * 0.7 + i / 3.0, 1.0)
 			draw_circle(Vector2(sin(age * 6.0 + i * 2.0) * 9.0, -52.0 - age * 24.0), 4.0 * (1.0 - age), Color(0.2, 0.08, 0.32, 0.8 * (1.0 - age)))

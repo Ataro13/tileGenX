@@ -611,6 +611,20 @@ func tick(delta: float, axis: float, jump: bool, skill: bool, attack: bool, roll
 	_touch_blots(delta)
 	_touch_spikes()
 
+# world rectangle of the first rectangle CollisionShape2D under a node
+# (the prefabs carry their touch zones as shapes), or an empty rect
+func _shape_rect(node: Node) -> Rect2:
+	for child in node.find_children("*", "CollisionShape2D", true, false):
+		var cs := child as CollisionShape2D
+		if cs != null and not cs.disabled and cs.shape is RectangleShape2D:
+			var size := (cs.shape as RectangleShape2D).size
+			return Rect2(cs.global_position - size * 0.5, size)
+	return Rect2()
+
+# Lumi's body as the level sees it: 28 wide, 86 tall, feet at hero.position
+func _hero_box() -> Rect2:
+	return Rect2(hero.position + Vector2(-14.0, -86.0), Vector2(28.0, 86.0))
+
 # A blot that touches Lumi takes a heart. Rolling slips through.
 func _touch_blots(delta: float) -> void:
 	invulnerable = maxf(0.0, invulnerable - delta)
@@ -618,7 +632,7 @@ func _touch_blots(delta: float) -> void:
 	if invulnerable > 0.0 or hero.rolling or hero.dead:
 		return
 	for enemy in blots:
-		if enemy.alive() and absf(enemy.position.x - hero.position.x) < 34.0 and absf(hero.position.y - enemy.position.y) < 36.0:
+		if enemy.alive() and enemy.body_rect().intersects(_hero_box()):
 			hurt(enemy.position.x)
 			return
 
@@ -627,9 +641,16 @@ func _bounce_pads() -> void:
 	if hero.dead or hero.mode != "":
 		return
 	for pad in bouncers:
-		if absf(hero.position.x - pad.position.x) > pad.half_width:
-			continue
-		if hero.position.y < pad.position.y - 14.0 or hero.position.y > pad.position.y + 115.0:
+		var rect := _shape_rect(pad)
+		var in_reach := false
+		if rect.size.x > 0.0:
+			var zone := Rect2(rect.position.x, rect.position.y, rect.size.x, rect.size.y + 115.0)
+			in_reach = _hero_box().intersects(zone) \
+				and hero.position.y >= rect.position.y - 14.0 and hero.position.y <= rect.position.y + 115.0
+		else:
+			in_reach = absf(hero.position.x - pad.position.x) <= pad.half_width \
+				and hero.position.y >= pad.position.y - 14.0 and hero.position.y <= pad.position.y + 115.0
+		if not in_reach:
 			continue
 		if hero.fall_speed < -120.0:
 			continue
@@ -645,9 +666,15 @@ func _touch_spikes() -> void:
 	if invulnerable > 0.0 or hero.dead or hero.mode in ["climb", "hang", "pull"]:
 		return
 	for spike in spikes:
-		if absf(hero.position.x - spike.position.x) < spike.half_width \
+		var rect := _shape_rect(spike)
+		var touched: bool
+		if rect.size.x > 0.0:
+			touched = rect.intersects(_hero_box())
+		else:
+			touched = absf(hero.position.x - spike.position.x) < spike.half_width \
 				and hero.position.y > spike.position.y - spike.damage_height \
-				and hero.position.y <= spike.position.y + 8.0:
+				and hero.position.y <= spike.position.y + 8.0
+		if touched:
 			hurt(spike.position.x)
 			if not hero.dead:
 				hero.fall_speed = minf(hero.fall_speed, -260.0)
