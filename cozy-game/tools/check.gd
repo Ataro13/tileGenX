@@ -660,6 +660,17 @@ func _ready() -> void:
 	var torch := (load("res://levels/level1/prefabs/torch.tscn") as PackedScene).instantiate() as AnimatedSprite2D
 	expect(torch != null and torch.sprite_frames != null and torch.autoplay == "default", "the torch prefab animates on its own")
 	torch.free()
+	var beam_prefab: Node = (load("res://levels/level1/prefabs/beam.tscn") as PackedScene).instantiate()
+	expect(beam_prefab is StaticBody2D and beam_prefab.get_script() == null \
+			and beam_prefab.find_children("*", "CollisionShape2D", true, false).size() == 1 \
+			and beam_prefab.find_children("*", "Sprite2D", true, false).size() == 1, \
+			"platform prefabs are StaticBody2D + CollisionShape2D + Sprite2D, no Islet script")
+	beam_prefab.free()
+	var bridge_prefab: Node = (load("res://levels/level1/prefabs/bridge.tscn") as PackedScene).instantiate()
+	expect(bridge_prefab is StaticBody2D \
+			and bridge_prefab.find_children("*", "CollisionShape2D", true, false).size() == 7, \
+			"the bridge prefab carries its flat top and six step shapes")
+	bridge_prefab.free()
 	clean.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)
