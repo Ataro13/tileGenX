@@ -102,11 +102,12 @@ def build_profile():
 
 
 def encode(cells):
-    """cells: (x, y, source, ax, ay, alt) -> PackedByteArray bytes, fixture format.
-    The first uint16 is the data format id (0), not a cell count."""
+    """cells: (x, y, source, ax, ay, alt) -> PackedByteArray bytes, Godot format:
+    a uint16 format id (0), then per cell six int16: x, y, source, atlas_x,
+    atlas_y, alternative (three packed uint32s in the engine)."""
     out = [0]
     for x, y, source, ax, ay, alt in cells:
-        out += [alt, x, y, source, ax, ay]
+        out += [x, y, source, ax, ay, alt]
     return struct.pack("<%dh" % len(out), *out)
 
 
