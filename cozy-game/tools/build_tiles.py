@@ -555,11 +555,12 @@ def water_sheet():
 # Road tile kinds, all one cell (32x32), painted from a 3x3 neighbourhood so the
 # surface line continues into the neighbours and seams never show:
 #   ("flat", y0)        solid from row y0 down; y0=0 full height, y0=16 a step
+#   ("ribbon",)         one-tile-thick road strip: air above and below (Dead Forest style)
 #   ("slab",)           a floating band, rows 12..27 (bridges over dips)
 #   ("slope", a, b)     the surface runs from depth a (left edge) to depth b (right)
 #   ("cap", side, y0, y1)  flat/slab ending against air, with a stone face at the end
 ROAD_KINDS = [
-    (("flat", 0), 4), (("flat", 16), 2), (("slab",), 3),
+    (("flat", 0), 4), (("flat", 16), 2), (("ribbon",), 4), (("slab",), 3),
     (("slope", 32, 24), 2), (("slope", 24, 16), 2), (("slope", 16, 8), 2), (("slope", 8, 0), 2),
     (("slope", 0, 8), 2), (("slope", 8, 16), 2), (("slope", 16, 24), 2), (("slope", 24, 32), 2),
     (("cap", "L", 0, 31), 1), (("cap", "R", 0, 31), 1),
@@ -574,6 +575,8 @@ def road_shape(kind):
         solid[PAD + kind[1]:PAD * 2, :] = True
     elif kind[0] == "slab":
         solid[PAD + 12:PAD + 28, :] = True
+    elif kind[0] == "ribbon":
+        solid[PAD:PAD * 2, :] = True
     elif kind[0] == "slope":
         a, b = kind[1], kind[2]
         x = np.arange(PAD * 3) - PAD
@@ -693,6 +696,8 @@ def road_tile(kind, variant=0):
         cap = (kind[1], kind[2])
         roots = kind[2] == 12
     elif kind[0] == "slab":
+        roots = variant % 3 == 1
+    elif kind[0] == "ribbon":
         roots = variant % 3 == 1
     return road_paint(road_shape(kind), variant, cap=cap, roots=roots)
 

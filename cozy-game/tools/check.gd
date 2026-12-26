@@ -693,8 +693,8 @@ func _ready() -> void:
 	clean.set_physics_process(false)
 	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
-	expect(clean_ground.get_used_cells().size() > 1000 and clean_water.get_used_cells().size() == 24 \
-			and clean.get_node("Уровень/Фон").get_used_cells().is_empty() \
+	expect(clean_ground.get_used_cells().size() > 300 and clean_water.get_used_cells().size() == 24 \
+			and clean.get_node("Уровень/Фон").get_used_cells().size() > 1000 \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
 		and clean.owl_points.size() == 1, "the working scene holds the painted road and the one template owl point")
 	var road_map := LevelMap.new()

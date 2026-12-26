@@ -31,74 +31,82 @@ UP_Q = [("slope", 32, 24), ("slope", 24, 16), ("slope", 16, 8), ("slope", 8, 0)]
 
 
 def build_profile():
-    ground, water = {}, {}
+    """The road as one surface ribbon (Dead Forest style): tiles only along the
+    walking line, no filling below. Under the ribbon the Фон layer gets a dark
+    earth silhouette (walk-through backdrop), except over the open pit."""
+    ground, water, fon = {}, {}, {}
+    surf = {}
 
     def put(x, y, key):
         ground[(x, y)] = key
 
-    def fill(x, y_from):
-        for y in range(y_from, BOTTOM + 1):
-            put(x, y, ("road", ("flat", 0)))
-
-    def flatrun(x0, x1, row):
+    def ribbonrun(x0, x1, row):
         for x in range(x0, x1 + 1):
-            fill(x, row)
+            put(x, row, ("road", ("ribbon",)))
+            surf[x] = row
 
     def qchain(x0, row, kinds):
         for i, kind in enumerate(kinds):
             put(x0 + i, row, ("road", kind))
-            fill(x0 + i, row + 1)
+            surf[x0 + i] = row
 
     def slope_at(x, row, name):
         put(x, row, ("slope", name, False))
-        fill(x, row + 1)
+        surf[x] = row
 
-    flatrun(0, 34, 14)                       # start flat (surface y = 450 at Старт)
+    def cap_at(x, row, side):
+        put(x, row, ("road", ("cap", side, 0, 31)))
+        surf[x] = row
+
+    ribbonrun(0, 34, 14)                     # start flat (surface y = 450 at Старт)
     qchain(35, 14, DOWN_Q)                   # gentle descent 14 -> 15
     qchain(39, 15, DOWN_Q)                   # ... -> 16
-    flatrun(43, 78, 16)                      # lowland
+    ribbonrun(43, 78, 16)                    # lowland
     for i in range(5):                       # the long climb, 16 -> 11
         qchain(79 + 4 * i, 15 - i, UP_Q)
-    flatrun(99, 118, 11)                     # hilltop plateau
+    ribbonrun(99, 118, 11)                   # hilltop plateau
     slope_at(119, 11, "down45")              # steep grass ramp down
     slope_at(120, 12, "down45")
     slope_at(121, 13, "down45")
-    flatrun(122, 146, 14)
+    ribbonrun(122, 146, 14)
     qchain(147, 14, DOWN_Q)                  # down to the pond hollow
     qchain(151, 15, DOWN_Q)
-    flatrun(155, 158, 16)                    # west bank
+    ribbonrun(155, 158, 16)                  # west bank
     slope_at(159, 16, "down45")              # into the water
-    flatrun(160, 171, 18)                    # pond floor
+    ribbonrun(160, 171, 18)                  # pond floor
     for x in range(160, 172):
         water[(x, 16)] = ("water_surface",)
         water[(x, 17)] = ("water_fill",)
     slope_at(172, 17, "up45")                # out of the water
     slope_at(173, 16, "up45")
-    flatrun(174, 186, 16)                    # east bank and the rise
+    ribbonrun(174, 186, 16)                  # east bank and the rise
     qchain(187, 15, UP_Q)
     qchain(191, 14, UP_Q)
-    flatrun(195, 213, 14)
-    put(214, 14, ("road", ("cap", "R", 0, 31)))   # the leap: road ends over a pit
-    fill(214, 15)
+    ribbonrun(195, 213, 14)
+    cap_at(214, 14, "R")                     # the leap: road ends over a pit
     for i in range(3):
         put(215 + i, 15, ("ledge", "wood", i))
-    put(218, 14, ("road", ("cap", "L", 0, 31)))
-    fill(218, 15)
-    flatrun(219, 248, 14)
+    cap_at(218, 14, "L")
+    ribbonrun(219, 248, 14)
     qchain(249, 13, UP_Q)                    # final rise 14 -> 12
     qchain(253, 12, UP_Q)
-    flatrun(257, 284, 12)                    # last hilltop
+    ribbonrun(257, 284, 12)                  # last hilltop
     qchain(285, 12, DOWN_Q)                  # gentle way down
     qchain(289, 13, DOWN_Q)
-    flatrun(293, 307, 14)
-    put(308, 14, ("road", ("cap", "R", 0, 31)))
-    fill(308, 15)
+    ribbonrun(293, 307, 14)
+    cap_at(308, 14, "R")
     # roadside decor (walk-through kind 3 tiles on the row above the surface)
     for x, y, name in ((104, 10, "flowers_a"), (120, 10, "tuft"), (150, 13, "lantern"),
                        (60, 15, "mushrooms"), (176, 15, "fern_patch"), (276, 11, "signpost"),
                        (282, 11, "lantern"), (300, 13, "signpost"), (20, 13, "flowers_b")):
         ground[(x, y)] = ("extra", name)
-    return ground, water
+    # dark earth silhouette under the ribbon on Фон (the leap pit stays open)
+    for x, row in surf.items():
+        if 215 <= x <= 217:
+            continue
+        for y in range(row + 1, BOTTOM + 1):
+            fon[(x, y)] = ("bg", "earth")
+    return ground, water, fon
 
 
 def encode(cells):
@@ -143,8 +151,10 @@ def main():
             atlas.setdefault(("ledge", name[1], name[2]), []).append((t["source"], t["at"]))
         elif name[0] == "extra":
             atlas.setdefault(("extra", name[1]), []).append((t["source"], t["at"]))
+        elif name[0] == "bg":
+            atlas.setdefault(("bg", name[1]), []).append((t["source"], t["at"]))
 
-    ground_profile, water_profile = build_profile()
+    ground_profile, water_profile, fon_profile = build_profile()
     ground_cells, water_cells = [], []
     for (x, y), key in sorted(ground_profile.items()):
         spots = atlas[key]
@@ -152,6 +162,11 @@ def main():
         # pick a variant cell at random, the alternative index stays 0
         source, (ax, ay) = spots[rng.randrange(len(spots))]
         ground_cells.append((x, y, source, ax, ay, 0))
+    fon_cells = []
+    for (x, y), key in sorted(fon_profile.items()):
+        spots = atlas[key]
+        source, (ax, ay) = spots[rng.randrange(len(spots))]
+        fon_cells.append((x, y, source, ax, ay, 0))
     for (x, y), key in sorted(water_profile.items()):
         ay = 0 if key == ("water_surface",) else 1
         water_cells.append((x, y, 1, 0, ay, 0))
@@ -162,9 +177,10 @@ def main():
     assert old_path in text or new_path in text
     text = text.replace(old_path, new_path, 1)
     text = insert_layer_data(text, "Земля", encode(ground_cells))
+    text = insert_layer_data(text, "Фон", encode(fon_cells))
     text = insert_layer_data(text, "Вода", encode(water_cells))
     SCENE.write_text(text, encoding="utf-8")
-    print(f"road painted: {len(ground_cells)} ground cells, {len(water_cells)} water cells")
+    print(f"road painted: {len(ground_cells)} ground cells, {len(fon_cells)} fon cells, {len(water_cells)} water cells")
 
 
 if __name__ == "__main__":
