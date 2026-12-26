@@ -687,16 +687,24 @@ func _ready() -> void:
 	gear.tick(1.0 / 60, 0.0, false, false, false, false, false, -1.0)
 	expect(gear_hero.mode == "climb", "a vertical vine lifts her to the canopy")
 	gear.queue_free()
-	# the working scene itself: clean and empty, but the graphics are already assigned
+	# the working scene itself: the painted road, graphics assigned, no placed objects yet
 	var clean: Node2D = load("res://levels/level1/level1.tscn").instantiate()
 	add_child(clean)
 	clean.set_physics_process(false)
 	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
-	expect(clean_ground.get_used_cells().is_empty() and clean_water.get_used_cells().is_empty() \
+	expect(clean_ground.get_used_cells().size() > 1000 and clean_water.get_used_cells().size() == 24 \
 			and clean.get_node("Уровень/Фон").get_used_cells().is_empty() \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
-		and clean.owl_points.size() == 1, "the working scene is clean, with the one template owl point waiting above the map")
+		and clean.owl_points.size() == 1, "the working scene holds the painted road and the one template owl point")
+	var road_map := LevelMap.new()
+	road_map.add(clean_ground)
+	road_map.add(clean_water)
+	road_map.add(clean.get_node("Уровень/Фон"))
+	expect(road_map.floor_at(262.0, 449.0) == 450.0, "the road starts flat under Lumi's feet")
+	expect(road_map.floor_at(110.0 * 32.0, 353.0) == 354.0, "the climb reaches the hilltop plateau")
+	expect(road_map.is_water(Vector2(165.0 * 32.0 + 16.0, 16.0 * 32.0 + 18.0)), "the road dips through a pond")
+	expect(road_map.floor_at(270.0 * 32.0, 385.0) == 386.0, "the last hilltop is walkable")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")
 	expect(sky.texture != null and clean.get_node_or_null("Палитра") == null \
 			and clean.find_children("*", "CollisionShape2D", true, false).is_empty() \

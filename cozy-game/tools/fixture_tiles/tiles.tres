@@ -1,11 +1,11 @@
 [gd_resource type="TileSet" load_steps=13 format=3]
 
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/slopes.png" id="slopes"]
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/ground.png" id="ground"]
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/water.png" id="water"]
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/temple.png" id="temple"]
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/cave.png" id="cave"]
-[ext_resource type="Texture2D" path="res://levels/level1/tiles/backgrounds.png" id="backgrounds"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/slopes.png" id="slopes"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/ground.png" id="ground"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/water.png" id="water"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/temple.png" id="temple"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/cave.png" id="cave"]
+[ext_resource type="Texture2D" path="res://tools/fixture_tiles/backgrounds.png" id="backgrounds"]
 
 [sub_resource type="TileSetAtlasSource" id="ground_source"]
 resource_name = "Земля"

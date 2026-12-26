@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
-"""The tile set of level 1: ground, cave wall and water with autotiling, slopes, ledges.
+"""The tile set of level 1: one long road with descents and ascents.
 
     python3 tools/build_tiles.py        # safe to run: it does not touch any level
 
-Plain 32 x 32 pictures and a standard Godot TileSet: no shaders, no scripts, so the
-editor shows exactly what the game shows. Needs numpy and Pillow.
+The set is a road, Metroidvania style, not a blob autotile: flat stretches,
+half-height steps, floating slabs, quarter-step chains for gentle climbs and
+descents, end caps with a stone face, one-way ledges and road decor (signpost,
+lantern, tufts, flowers). Steep ramps live in the "Склоны" source (32x64 slope
+tiles with left/right/slide custom data, the same semantics LevelMap has always
+used). Water and the walk-through Фон backdrop walls are their own sources,
+like before.
+
+The old blob tilemap (ground/temple/cave autotile sets) was retired at the
+user's request; it is preserved untouched in tools/fixture_tiles/ for the
+mechanics fixture (tools/check_level_fixture.tscn).
+
+Plain 32 x 32 pictures and a standard Godot TileSet: no shaders, no scripts, so
+the editor shows exactly what the game shows. Needs numpy and Pillow.
 """
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent.parent / "levels" / "level1" / "tiles"
+OUT = Path(__file__).resolve().parent.parent / "levels" / "level1" / "tiles" / "road"
 T = 32
 COLS = 8
 INK = (20, 12, 28, 255)
@@ -30,15 +42,13 @@ def tidy(mask):
     return mask
 
 
-BLOB = sorted({tidy(m) for m in range(256)})          # the 47 tiles of a full autotile
-FULL = 255
 SLOPES = [("down1", 0, 16), ("down2", 16, 32), ("up1", 32, 16), ("up2", 16, 0), ("down45", 0, 32), ("up45", 32, 0)]
 
 
 # --- the pixel art -----------------------------------------------------------
 # Every tile is cut out of one and the same picture: the shape of the ground around
 # it decides outline, grass and shading for each pixel, and all patterns repeat
-# every 32 px. So neighbouring tiles always meet, whatever the autotile picks.
+# every 32 px. So neighbouring tiles always meet, whatever is painted next to them.
 def rgb(text):
     return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
 
@@ -113,13 +123,14 @@ def stamp(a, mask, x, y, shape, colours):
 
 PEBBLES = [
     ["..oooo..", ".ollllo.", "ollmmmmo", "olmmmmdo", "ommmmddo", ".odddddo", "..ooooo."],
-    [".ooo.", "ollmo", "olmdo", "omddo", ".ooo."],
+    [
+".ooo.", "ollmo", "olmdo", "omddo", ".ooo."],
     ["...ooooo...", ".oolllmmoo.", "ollmmmmmmdo", "olmmmmmdddo", "ommmmddddo.", ".oodddddo..", "...oooooo.."],
-    [".oo.", "olmo", "omdo", ".oo."],
+    [
+".oo.", "olmo", "omdo", ".oo."],
 ]
 STONE = {"o": rgb("33241f"), "l": rgb("c9b096"), "m": rgb("a3896f"), "d": rgb("7d6650")}
 CLAY = {"o": rgb("33241f"), "l": rgb("d29a5f"), "m": rgb("a97146"), "d": rgb("7d5136")}
-CAVE_ROCK = {"o": rgb("1e2733"), "l": rgb("8b9bb4"), "m": rgb("64768f"), "d": rgb("4a5a70")}
 ROOT = ["oo.............", "obboo.......oo.", ".oobbboo..oobbo", "....oobbbbbboo.", "......ooobbo...", ".........obbo..", "..........oo..."]
 FERN = ["......g......", "..g...g...g..", "...g..g..g...", ".gg.g.g.g.gg.", "...ggggggg...", "..g..ggg..g..", ".....ggg....."]
 CRYSTAL = ["....o.....", "...olo....", "...olmo...", ".o.olmo...", "olooolmo.o", "olmoolmooo", "olmoolmolo", "oooooooooo"]
@@ -311,8 +322,8 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False, tur
 # --- AI-generated textures (tools/build_ai_textures.py) ----------------------
 # The sheets in ../source/ai_tilesets/ are pretty but their edges do not meet and
 # corners are missing. So the builder takes seamless 32 px textures from them and
-# paints the same complete, connecting 47-mask sets from those, neighbourhood and
-# all. If the textures are absent the procedural paint() below is used instead.
+# paints the same complete, connecting sets from those, neighbourhood and all.
+# If the textures are absent the procedural paint() above is used instead.
 AI_DIR = Path(__file__).resolve().parent.parent / "source" / "ai_tilesets" / "textures"
 
 
@@ -386,35 +397,6 @@ def paint_ai(solid, variant=0, theme="grass", oy=0, surface_only=False):
         keep = (gy < 0) & (gd <= np.array(TURF_DEPTH)[x] + 3.5) & inside
         a[~keep] = 0
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-
-
-def cells_shape(mask, height=3):
-    """The ground around a tile, from its autotile mask."""
-    solid = np.zeros((PAD * height, PAD * 3), bool)
-    solid[PAD:PAD * 2, PAD:PAD * 2] = True
-    for bit, dx, dy in STEPS:
-        if mask & bit:
-            solid[PAD * (1 + dy):PAD * (2 + dy), PAD * (1 + dx):PAD * (2 + dx)] = True
-    return solid
-
-
-def ground_tile(mask, variant=0):
-    if AI_FILL["grass"] is not None:
-        return paint_ai(cells_shape(mask), variant, "grass")
-    return paint(cells_shape(mask), variant, turf=TURF)
-
-
-def wall_tile(mask, variant=0):
-    if AI_FILL["cave"] is not None:
-        return paint_ai(cells_shape(mask), variant, "cave")
-    return paint(cells_shape(mask), variant, cave=True, turf=MOSS, turf_depth=0.45)
-
-
-def temple_tile(mask, variant=0):
-    """A solid temple block set: dressed sandstone with a capstone top band."""
-    if AI_FILL["temple"] is not None:
-        return paint_ai(cells_shape(mask), variant, "temple")
-    return paint(cells_shape(mask), variant, style="temple")
 
 
 def slope_tile(left, right, slide, surface="grass"):
@@ -526,7 +508,7 @@ def water_frame(surface, frame, frames=8):
     # sparkles only on the surface, so the depths stay calm
     for i, (gx, gy) in enumerate((((3, 5), (19, 13), (11, 24), (26, 28)) if surface else ())):
         sx, sy = (gx + frame * 3 + i * 5) % T, (gy + ((frame * 2 + i * 3) % 5)) % T
-        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, -1), (0, 1)):
             put(sx + dx, sy + dy, (240, 246, 255, 255))
     if surface:
         wave = 7 + np.round(2 * np.sin(turn * (x2 / T + frame / frames)) + np.sin(turn * (2 * x2 / T - frame / frames)))
@@ -550,127 +532,6 @@ def water_frame(surface, frame, frames=8):
     return Image.fromarray(a)
 
 
-
-def atlas():
-    """The pictures and data of all tiles. Places in the first sheet must never change:
-    a painted level remembers tiles by their place."""
-    tiles, slopes, temple, cave, backgrounds = [], [], [], [], []
-
-    def add(im, name, kind, mask=None, terrain=0, weight=1.0, left=0, right=0, slide=False, into=None):
-        source = 0 if into is None else {id(slopes): 2, id(temple): 3, id(cave): 4, id(backgrounds): 5}[id(into)]
-        (tiles if into is None else into).append(
-            {"im": im, "name": name, "kind": kind, "mask": mask, "terrain": terrain,
-             "weight": weight, "left": left, "right": right, "slide": slide, "source": source})
-
-    corners_sides = {38, 76, 19, 137, 53, 205, 155, 127, 191, 223, 239, 0}
-    for mask in BLOB:
-        if mask == FULL:                                  # many fillings, picked at random
-            for v in range(12):
-                add(ground_tile(mask, v), ("ground", mask, v), 0, mask, weight=1.0 if v < 3 else 0.22)
-        else:
-            top = not mask & N and mask & E and mask & W
-            for v in range(3 if top else 1):
-                add(ground_tile(mask, v), ("ground", mask, v), 0, mask,
-                    weight=0.55 if mask in corners_sides and v == 0 else 1.0)
-    # the places where the one-cell slopes used to be now hold a second hand variant
-    # of every outer corner, side and inner corner, so the autotile has a choice there too
-    for mask in (38, 76, 19, 137, 53, 205, 155, 127, 191, 223, 239, 0):
-        add(ground_tile(mask, 4), ("ground", mask, 4), 0, mask, weight=0.45)
-    for kind in ("wood", "grass"):
-        for part in range(3):
-            add(ledge_tile(kind, part), ("ledge", kind, part), 1)
-    for v in range(8):
-        add(wall_tile(FULL, v), ("wall", FULL, v), 3, FULL, terrain=2, weight=1.0 if v == 0 else 0.15)
-    for mask in BLOB:
-        if mask != FULL:
-            add(wall_tile(mask, 0), ("wall", mask, 0), 3, mask, terrain=2)
-    # hand-painted extras for the Tiles tab: tufts, flowers, mushrooms, roots, stalactites,
-    # a single rock and a 2x2 rock chunk whose four corners meet
-    extras = [
-        ("tuft", decor_tile(TUFT, {"g": rgb("7fb35a")}, 7, 16)),
-        ("flowers_a", decor_tile(FLOWERS, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "p": rgb("ffb7d9"), "g": rgb("4c8438")}, 6, 14)),
-        ("flowers_b", decor_tile(FLOWERS, {"w": rgb("bdeef6"), "y": rgb("fff3b0"), "p": rgb("c4b5fd"), "g": rgb("6fae4e")}, 6, 14)),
-        ("mushrooms", decor_tile(MUSHROOMS, {"r": rgb("c96a4a"), "w": rgb("fff1dc"), "s": rgb("f4e3c2")}, 8, 15)),
-        ("roots", decor_tile(HANGING_ROOTS, {"o": rgb("33241f"), "b": rgb("9a6642")}, 8, 0)),
-        ("stalactites", decor_tile(STALACTITES, {"o": rgb("1e2733"), "m": rgb("64768f"), "d": rgb("485a70")}, 8, 0)),
-        ("rock_single", wall_tile(0, 16)),
-        ("rock_tl", wall_tile(E | S | SE, 17)),
-        ("rock_tr", wall_tile(W | S | SW, 18)),
-        ("rock_bl", wall_tile(N | E | NE, 19)),
-        ("rock_br", wall_tile(N | W | NW, 20)),
-        ("rock_cracked", wall_tile(FULL, 25)),
-        ("rock_mossy", wall_tile(FULL, 26)),
-        ("fern_patch", decor_tile(["......g......", "..g...g...g..", "...g..g..g...", ".gg.g.g.g.gg.", "...ggggggg...", "..g..ggg..g..", ".....ggg....."], {"g": rgb("2f6a66")}, 9, 14)),
-    ]
-    for name, im in extras:
-        add(im, ("extra", name), 3)
-    # background walls for the Фон layer: one seamless dark tile per type and variant,
-    # painted by hand behind the level (earth / cave / temple)
-    for bg_theme in ("earth", "cave", "temple"):
-        for v in range(3):
-            path = AI_DIR / f"bg_{bg_theme}_{v}.png"
-            if path.exists():
-                add(Image.open(path).convert("RGBA"), ("bg", bg_theme, v), 3, into=backgrounds)
-    for slide in (False, True):
-        for name, left, right in SLOPES:
-            # slopes count as ground for their neighbours, but autotiling never picks them
-            mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
-            add(slope_tile(left, right, slide, "ice" if slide else "grass"), ("slope", name, slide), 0, mask, weight=0.0,
-                left=left, right=right, slide=slide, into=slopes)
-    # quarter steps for long gentle slopes, shallow ice lanes and stone (rock) slopes
-    extra_slopes = [
-        ("g_down_q1", 0, 8, False, "grass"), ("g_down_q2", 8, 16, False, "grass"),
-        ("g_down_q3", 16, 24, False, "grass"), ("g_down_q4", 24, 32, False, "grass"),
-        ("g_up_q1", 32, 24, False, "grass"), ("g_up_q2", 24, 16, False, "grass"),
-        ("g_up_q3", 16, 8, False, "grass"), ("g_up_q4", 8, 0, False, "grass"),
-        ("i_down_s", 0, 8, True, "ice"), ("i_up_s", 8, 0, True, "ice"),
-        ("i_down_m", 0, 16, True, "ice"), ("i_up_m", 16, 0, True, "ice"),
-        ("r_down45", 0, 32, False, "rock"), ("r_up45", 32, 0, False, "rock"),
-        ("r_down_h", 0, 16, False, "rock"), ("r_up_h", 32, 16, False, "rock"),
-        # summer slippery slopes: the same slide as the ice, in wet green grass
-        ("sum_down45", 0, 32, True, "summer"), ("sum_up45", 32, 0, True, "summer"),
-        ("sum_down_h", 0, 16, True, "summer"), ("sum_up_h", 32, 16, True, "summer"),
-        ("sum_down_q", 0, 8, True, "summer"), ("sum_up_q", 8, 0, True, "summer"),
-    ]
-    for name, left, right, slide, surface in extra_slopes:
-        mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
-        add(slope_tile(left, right, slide, surface), ("slope", name, slide, surface), 0, mask, weight=0.0,
-            left=left, right=right, slide=slide, into=slopes)
-    # the temple set: a full 47-tile blob of dressed sandstone, its own source so
-    # no existing tile moves; solid like the earth (kind 0) on its own terrain
-    for mask in BLOB:
-        if mask == FULL:
-            for v in range(4):
-                add(temple_tile(mask, v), ("temple", mask, v), 0, mask, terrain=3,
-                    weight=1.0 if v == 0 else 0.3, into=temple)
-        else:
-            top = not mask & N and mask & E and mask & W
-            for v in range(2 if top else 1):
-                add(temple_tile(mask, v), ("temple", mask, v), 0, mask, terrain=3, into=temple)
-    # the cave set as its own SOLID source too (like temple and water): indigo stone
-    # you can walk on; the walk-through cave backdrop tiles stay in the ground source
-    for mask in BLOB:
-        if mask == FULL:
-            for v in range(6):
-                add(wall_tile(mask, v), ("cave", mask, v), 0, mask, terrain=4,
-                    weight=1.0 if v < 2 else 0.3, into=cave)
-        else:
-            top = not mask & N and mask & E and mask & W
-            for v in range(2 if top else 1):
-                add(wall_tile(mask, v), ("cave", mask, v), 0, mask, terrain=4, into=cave)
-    return (sheet_of(tiles, T), sheet_of(slopes, T * 2), sheet_of(temple, T), sheet_of(cave, T),
-            sheet_of(backgrounds, T), tiles + slopes + temple + cave + backgrounds)
-
-
-def sheet_of(tiles, height):
-    sheet = Image.new("RGBA", (COLS * T, (len(tiles) + COLS - 1) // COLS * height))
-    for i, tile in enumerate(tiles):
-        tile["at"] = (i % COLS, i // COLS)
-        if tile["im"] is not None:
-            sheet.paste(tile["im"], (tile["at"][0] * T, tile["at"][1] * height))
-    return sheet
-
-
 def water_frame_ai(surface, frame):
     """AI water: the foam-crest texture flows sideways, bubbles rise through the fill."""
     if surface:
@@ -690,26 +551,292 @@ def water_sheet():
     return sheet
 
 
+# --- the road ------------------------------------------------------------------
+# Road tile kinds, all one cell (32x32), painted from a 3x3 neighbourhood so the
+# surface line continues into the neighbours and seams never show:
+#   ("flat", y0)        solid from row y0 down; y0=0 full height, y0=16 a step
+#   ("slab",)           a floating band, rows 12..27 (bridges over dips)
+#   ("slope", a, b)     the surface runs from depth a (left edge) to depth b (right)
+#   ("cap", side, y0, y1)  flat/slab ending against air, with a stone face at the end
+ROAD_KINDS = [
+    (("flat", 0), 4), (("flat", 16), 2), (("slab",), 3),
+    (("slope", 32, 24), 2), (("slope", 24, 16), 2), (("slope", 16, 8), 2), (("slope", 8, 0), 2),
+    (("slope", 0, 8), 2), (("slope", 8, 16), 2), (("slope", 16, 24), 2), (("slope", 24, 32), 2),
+    (("cap", "L", 0, 31), 1), (("cap", "R", 0, 31), 1),
+    (("cap", "L", 16, 31), 1), (("cap", "R", 16, 31), 1),
+    (("cap", "L", 12, 27), 1), (("cap", "R", 12, 27), 1),
+]
+
+
+def road_shape(kind):
+    solid = np.zeros((PAD * 3, PAD * 3), bool)
+    if kind[0] == "flat":
+        solid[PAD + kind[1]:PAD * 2, :] = True
+    elif kind[0] == "slab":
+        solid[PAD + 12:PAD + 28, :] = True
+    elif kind[0] == "slope":
+        a, b = kind[1], kind[2]
+        x = np.arange(PAD * 3) - PAD
+        line = np.clip(a + (b - a) * (x + .5) / T, 0, T)
+        y = np.arange(PAD * 3)[:, None] - PAD
+        solid = y >= np.round(line)[None, :]
+    elif kind[0] == "cap":
+        _, side, y0, y1 = kind
+        if side == "L":
+            solid[PAD + y0:PAD + y1 + 1, PAD + 6:] = True
+        else:
+            solid[PAD + y0:PAD + y1 + 1, :PAD + T - 6] = True
+    return solid
+
+
+def shape_bits(solid):
+    """Peering bits for the editor's terrain painter: which neighbour cells are solid."""
+    bits = 0
+    for bit, dx, dy in STEPS:
+        cx, cy = PAD * 1 + T // 2 + dx * T, PAD * 1 + T // 2 + dy * T
+        if solid[cy - 8:cy + 8, cx - 8:cx + 8].mean() > 0.5:
+            bits |= bit
+    return tidy(bits)
+
+
+def cap_strip(a, side, y0):
+    """The dressed stone face of a road end: sandstone joints, lit top, dark edge."""
+    x0, x1 = (0, 6) if side == "L" else (T - 6, T)
+    y1 = min(y0 + 18, T)
+    if y1 <= y0:
+        return
+    stone, joint, hi = rgb("b59a72"), rgb("6e5638"), rgb("e8d0a4")
+    ys, xs = np.mgrid[y0:y1, x0:x1]
+    seg = a[y0:y1, x0:x1]
+    m = seg[:, :, 3] > 0
+    seg[:, :, :3] = np.where(m[:, :, None], np.array(stone, float), seg[:, :, :3])
+    seg[((ys - y0) % 9 == 0) & m] = joint + (255,)
+    seg[(((xs + ((ys - y0) // 9) * 4) % 11) == 0) & m] = joint + (255,)
+    edge = (xs == x0) if side == "L" else (xs == x1 - 1)
+    seg[edge & m] = SOIL["line"] + (255,)
+    seg[(ys == y0) & m] = hi + (255,)
+
+
+def road_paint(solid, variant, cap=None, roots=False):
+    """One road tile: earth fill, a grass band on the walking surface, rim shading,
+    then roots under slabs, a flower now and then, and the stone face on ends."""
+    pal = SOIL
+    band = None
+    if AI_FILL["grass"] is None:
+        im = paint(solid, variant, turf=TURF)
+        a = np.asarray(im).astype(float)
+        inside = a[:, :, 3] > 0
+        band = inside & (a[:, :, 1] > a[:, :, 0] + 10)
+    else:
+        smooth = rounded(solid)
+        shape = ragged(smooth)
+
+        def distances(of):
+            dist = np.full(of.shape, 99.0)
+            ux, uy = np.zeros(of.shape, int), np.zeros(of.shape, int)
+            for dx, dy in OFFSETS:
+                found = (dist == 99.0) & ~around(of, dx, dy, True)
+                dist[found] = (dx * dx + dy * dy) ** .5
+                ux[found], uy[found] = dx, dy
+            return dist, ux, uy
+
+        dist, ux, uy = distances(shape)
+        gd, gx, gy = distances(smooth)
+
+        def cut(m):
+            return m[PAD:PAD + T, PAD:PAD + T]
+
+        inside, d, dx, dy = cut(shape), cut(dist), cut(ux), cut(uy)
+        gd, gx, gy = cut(gd), cut(gx), cut(gy)
+        y, x = np.mgrid[0:T, 0:T]
+        fill = np.roll(AI_FILL["grass"], (variant * 11 % T, variant * 7 % T), axis=(0, 1))
+        img = fill[y % fill.shape[0], x % fill.shape[1]].copy()
+        depth = 11.0
+        above = (gy < 0) & (np.abs(gy) * 1.25 >= np.abs(gx))
+        top = AI_TOP["grass"]
+        band = above & (gd <= depth) & inside
+        if top is not None:
+            rowm = np.minimum((np.clip(gd[band] / depth, 0, 1) * (top.shape[0] - 1)).astype(int), top.shape[0] - 1)
+            img[band] = top[rowm, (x % top.shape[1])[band]]
+            under = above & (gd > depth) & (gd <= depth + 3.5) & inside
+            img[under] = img[under] * 0.62 + np.array(pal["shade"], float) * 0.38
+        left = (dx < 0) & (np.abs(dx) >= np.abs(dy))
+        right = (dx > 0) & (np.abs(dx) >= np.abs(dy))
+        below = dy > np.abs(dx)
+        img[left & (d <= 4.5)] *= 1.06
+        li = left & (d <= 2.3)
+        img[li] = img[li] * 0.82 + np.array(pal["lit"], float) * 0.18
+        img[right & (d <= 4.5)] *= 0.82
+        img[right & (d <= 2.3)] = img[right & (d <= 2.3)] * 0.75 + np.array(pal["rim"], float) * 0.25
+        img[below & (d <= 6)] *= 0.76
+        a = np.zeros((T, T, 4), float)
+        a[inside, :3] = img[inside]
+        a[inside, 3] = 255
+        details(a, inside & (d > 4), variant, "soil")
+        outline = np.clip((3.0 - d) / 1.5, 0, 1) * 0.85
+        a[inside, :3] = a[inside, :3] * (1 - outline[inside, None]) + np.array(pal["line"], float) * outline[inside, None]
+    if roots:
+        stamp(a, np.ones((T, T), bool), 8, 26, HANGING_ROOTS, {"o": OUTLINE, "b": rgb("7a5a48")})
+    if variant % 5 == 2 and band is not None:
+        rows = np.where(band.sum(axis=1) > 20)[0]
+        if len(rows):
+            stamp(a, inside, 8, int(rows[0]) + 1, FLOWER_TOP, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "g": rgb("3f7a3c")})
+    if cap is not None:
+        cap_strip(a, cap[0], cap[1])
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def road_tile(kind, variant=0):
+    cap = None
+    roots = False
+    if kind[0] == "cap":
+        cap = (kind[1], kind[2])
+        roots = kind[2] == 12
+    elif kind[0] == "slab":
+        roots = variant % 3 == 1
+    return road_paint(road_shape(kind), variant, cap=cap, roots=roots)
+
+
+def signpost_tile():
+    """A wooden fingerpost for the roadside (decor, walk-through)."""
+    im = Image.new("RGBA", (T, T))
+    d = ImageDraw.Draw(im)
+    post, post_l = rgb("6b4630"), rgb("8c5836")
+    board, board_l, line = rgb("b57a46"), rgb("d09a5c"), rgb("33241f")
+    d.rectangle((14, 6, 17, 31), fill=post + (255,))
+    d.rectangle((14, 6, 15, 31), fill=post_l + (255,))
+    d.rectangle((4, 8, 24, 17), fill=board + (255,))
+    d.polygon([(24, 8), (29, 12), (24, 17)], fill=board + (255,))
+    d.rectangle((4, 8, 24, 9), fill=board_l + (255,))
+    d.line((4, 8, 24, 8), fill=line + (255,))
+    d.line((24, 8, 29, 12, 24, 17), fill=line + (255,))
+    d.line((4, 17, 24, 17), fill=line + (255,))
+    d.point((6, 12), fill=line + (255,))
+    d.point((6, 13), fill=line + (255,))
+    for x in (10, 14, 18):
+        d.line((x, 12, x + 3, 12), fill=rgb("5e3c26") + (255,))
+    return im
+
+
+def lantern_tile():
+    """A roadside lantern on a post (decor, walk-through)."""
+    im = Image.new("RGBA", (T, T))
+    d = ImageDraw.Draw(im)
+    iron, iron_l = rgb("2b2438"), rgb("4a4266")
+    glow, glass = rgb("ffd98a"), rgb("ffca5f")
+    d.rectangle((15, 15, 16, 31), fill=iron + (255,))
+    d.line((15, 29, 11, 31), fill=iron + (255,), width=2)
+    d.line((16, 29, 20, 31), fill=iron + (255,), width=2)
+    d.rectangle((10, 4, 21, 14), fill=glass + (255,))
+    d.rectangle((13, 6, 18, 12), fill=glow + (255,))
+    d.line((10, 4, 21, 4), fill=iron + (255,), width=2)
+    d.line((10, 14, 21, 14), fill=iron + (255,), width=2)
+    d.line((10, 4, 10, 14), fill=iron + (255,))
+    d.line((21, 4, 21, 14), fill=iron + (255,))
+    d.line((15, 1, 15, 4), fill=iron + (255,))
+    d.line((15, 1, 16, 1), fill=iron_l + (255,))
+    return im
+
+
+def atlas():
+    """The pictures and data of all tiles of the road set."""
+    tiles, slopes, backgrounds = [], [], []
+
+    def add(im, name, kind, mask=None, weight=1.0, left=0, right=0, slide=False, into=None):
+        source = 0 if into is None else {id(slopes): 2, id(backgrounds): 5}[id(into)]
+        (tiles if into is None else into).append(
+            {"im": im, "name": name, "kind": kind, "mask": mask,
+             "weight": weight, "left": left, "right": right, "slide": slide, "source": source})
+
+    # the road itself: flats, steps, slabs, quarter climbs/descents, end caps
+    for kind, variants in ROAD_KINDS:
+        shape = road_shape(kind)
+        mask = shape_bits(shape)
+        left = kind[1] if kind[0] == "slope" else 0
+        right = kind[2] if kind[0] == "slope" else 0
+        for v in range(variants):
+            add(road_tile(kind, v), ("road", kind, v), 0, mask, left=left, right=right)
+    # one-way ledges to paint by hand on the road layer
+    for kind in ("wood", "grass"):
+        for part in range(3):
+            add(ledge_tile(kind, part), ("ledge", kind, part), 1)
+    # hand-painted extras for the Tiles tab: tufts, flowers, mushrooms, roots,
+    # a fern patch, and roadside furniture
+    extras = [
+        ("tuft", decor_tile(TUFT, {"g": rgb("7fb35a")}, 7, 16)),
+        ("flowers_a", decor_tile(FLOWERS, {"w": rgb("fff6d8"), "y": rgb("ffd23e"), "p": rgb("ffb7d9"), "g": rgb("4c8438")}, 6, 14)),
+        ("flowers_b", decor_tile(FLOWERS, {"w": rgb("bdeef6"), "y": rgb("fff3b0"), "p": rgb("c4b5fd"), "g": rgb("6fae4e")}, 6, 14)),
+        ("mushrooms", decor_tile(MUSHROOMS, {"r": rgb("c96a4a"), "w": rgb("fff1dc"), "s": rgb("f4e3c2")}, 8, 15)),
+        ("roots", decor_tile(HANGING_ROOTS, {"o": rgb("33241f"), "b": rgb("9a6642")}, 8, 0)),
+        ("fern_patch", decor_tile(FERN, {"g": rgb("2f6a66")}, 9, 14)),
+        ("signpost", signpost_tile()),
+        ("lantern", lantern_tile()),
+    ]
+    for name, im in extras:
+        add(im, ("extra", name), 3)
+    # background walls for the Фон layer: one seamless dark tile per type and variant,
+    # painted by hand behind the level (earth / cave / temple)
+    for bg_theme in ("earth", "cave", "temple"):
+        for v in range(3):
+            path = AI_DIR / f"bg_{bg_theme}_{v}.png"
+            if path.exists():
+                add(Image.open(path).convert("RGBA"), ("bg", bg_theme, v), 3, into=backgrounds)
+    # steep ramps: the "Склоны" source, 32x64 tiles, left/right/slide for LevelMap
+    for slide in (False, True):
+        for name, left, right in SLOPES:
+            # slopes count as ground for their neighbours, but autotiling never picks them
+            mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
+            add(slope_tile(left, right, slide, "ice" if slide else "grass"), ("slope", name, slide), 0, mask, weight=0.0,
+                left=left, right=right, slide=slide, into=slopes)
+    # quarter steps for long gentle slopes, shallow ice lanes and stone (rock) slopes,
+    # plus wet summer-grass slippery slopes
+    extra_slopes = [
+        ("g_down_q1", 0, 8, False, "grass"), ("g_down_q2", 8, 16, False, "grass"),
+        ("g_down_q3", 16, 24, False, "grass"), ("g_down_q4", 24, 32, False, "grass"),
+        ("g_up_q1", 32, 24, False, "grass"), ("g_up_q2", 24, 16, False, "grass"),
+        ("g_up_q3", 16, 8, False, "grass"), ("g_up_q4", 8, 0, False, "grass"),
+        ("i_down_s", 0, 8, True, "ice"), ("i_up_s", 8, 0, True, "ice"),
+        ("i_down_m", 0, 16, True, "ice"), ("i_up_m", 16, 0, True, "ice"),
+        ("r_down45", 0, 32, False, "rock"), ("r_up45", 32, 0, False, "rock"),
+        ("r_down_h", 0, 16, False, "rock"), ("r_up_h", 32, 16, False, "rock"),
+        ("sum_down45", 0, 32, True, "summer"), ("sum_up45", 32, 0, True, "summer"),
+        ("sum_down_h", 0, 16, True, "summer"), ("sum_up_h", 32, 16, True, "summer"),
+        ("sum_down_q", 0, 8, True, "summer"), ("sum_up_q", 8, 0, True, "summer"),
+    ]
+    for name, left, right, slide, surface in extra_slopes:
+        mask = S | (W if left < right or left == 0 else 0) | (E if right < left or right == 0 else 0)
+        add(slope_tile(left, right, slide, surface), ("slope", name, slide, surface), 0, mask, weight=0.0,
+            left=left, right=right, slide=slide, into=slopes)
+    return (sheet_of(tiles, T), sheet_of(slopes, T * 2), sheet_of(backgrounds, T),
+            tiles + slopes + backgrounds)
+
+
+def sheet_of(tiles, height):
+    sheet = Image.new("RGBA", (COLS * T, (len(tiles) + COLS - 1) // COLS * height))
+    for i, tile in enumerate(tiles):
+        tile["at"] = (i % COLS, i // COLS)
+        if tile["im"] is not None:
+            sheet.paste(tile["im"], (tile["at"][0] * T, tile["at"][1] * height))
+    return sheet
+
+
 def tile_set(tiles):
-    lines = ['[gd_resource type="TileSet" load_steps=13 format=3]', "",
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/slopes.png" id="slopes"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/ground.png" id="ground"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/water.png" id="water"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/temple.png" id="temple"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/cave.png" id="cave"]',
-             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/backgrounds.png" id="backgrounds"]', "",
-             '[sub_resource type="TileSetAtlasSource" id="ground_source"]', 'resource_name = "Земля"',
-             'texture = ExtResource("ground")', f"texture_region_size = Vector2i({T}, {T})"]
+    lines = ['[gd_resource type="TileSet" load_steps=9 format=3]', "",
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/road/slopes.png" id="slopes"]',
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/road/road.png" id="road"]',
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/road/water.png" id="water"]',
+             '[ext_resource type="Texture2D" path="res://levels/level1/tiles/road/backgrounds.png" id="backgrounds"]', "",
+             '[sub_resource type="TileSetAtlasSource" id="road_source"]', 'resource_name = "Дорога"',
+             'texture = ExtResource("road")', f"texture_region_size = Vector2i({T}, {T})"]
+
     def describe(tile):
-        if tile["name"] == ("hole",):
-            return
         k = f"{tile['at'][0]}:{tile['at'][1]}/0"
         lines.append(f"{k} = 0")
         if tile["source"] == 2:
             # drawn from its cell downwards, over the earth under it
             lines.extend([f"{k}/texture_origin = Vector2i(0, {-T // 2})", f"{k}/z_index = 1"])
         if tile["mask"] is not None:
-            lines.extend([f"{k}/terrain_set = {tile['terrain']}", f"{k}/terrain = 0"])
+            lines.extend([f"{k}/terrain_set = 0", f"{k}/terrain = 0"])
             lines.extend([f"{k}/terrains_peering_bit/{name} = 0" for bit, name in BITS if tile["mask"] & bit])
         if tile["weight"] != 1.0:
             lines.append(f"{k}/probability = {tile['weight']}")
@@ -723,16 +850,6 @@ def tile_set(tiles):
               'texture = ExtResource("slopes")', f"texture_region_size = Vector2i({T}, {T * 2})"]
     for tile in tiles:
         if tile["source"] == 2:
-            describe(tile)
-    lines += ["", '[sub_resource type="TileSetAtlasSource" id="temple_source"]', 'resource_name = "Храм"',
-              'texture = ExtResource("temple")', f"texture_region_size = Vector2i({T}, {T})"]
-    for tile in tiles:
-        if tile["source"] == 3:
-            describe(tile)
-    lines += ["", '[sub_resource type="TileSetAtlasSource" id="cave_source"]', 'resource_name = "Пещера"',
-              'texture = ExtResource("cave")', f"texture_region_size = Vector2i({T}, {T})"]
-    for tile in tiles:
-        if tile["source"] == 4:
             describe(tile)
     lines += ["", '[sub_resource type="TileSetAtlasSource" id="bg_source"]', 'resource_name = "Фон"',
               'texture = ExtResource("backgrounds")', f"texture_region_size = Vector2i({T}, {T})"]
@@ -749,58 +866,33 @@ def tile_set(tiles):
         lines += [f"{k}/terrains_peering_bit/{name} = 0" for name in bits]
         lines.append(f"{k}/custom_data_0 = 2")
     lines += ["", "[resource]", f"tile_size = Vector2i({T}, {T})"]
-    for i, (mode, name, colour) in enumerate(((0, "Земля", "0.45, 0.8, 0.25, 1"), (2, "Вода", "0.2, 0.7, 0.9, 1"),
-                                              (0, "Стена пещеры", "0.55, 0.45, 0.8, 1"), (0, "Храм", "0.85, 0.65, 0.35, 1"), (0, "Пещера", "0.4, 0.5, 0.9, 1"))):
+    for i, (mode, name, colour) in enumerate(((0, "Дорога", "0.45, 0.8, 0.25, 1"), (2, "Вода", "0.2, 0.7, 0.9, 1"))):
         lines += [f"terrain_set_{i}/mode = {mode}", f'terrain_set_{i}/terrain_0/name = "{name}"',
                   f"terrain_set_{i}/terrain_0/color = Color({colour})"]
     for i, (name, kind) in enumerate((("kind", 2), ("left", 3), ("right", 3), ("slide", 1))):
         lines += [f'custom_data_layer_{i}/name = "{name}"', f"custom_data_layer_{i}/type = {kind}"]
-    lines += ['sources/0 = SubResource("ground_source")', 'sources/1 = SubResource("water_source")',
-              'sources/2 = SubResource("slope_source")', 'sources/3 = SubResource("temple_source")', 'sources/4 = SubResource("cave_source")', 'sources/5 = SubResource("bg_source")']
+    lines += ['sources/0 = SubResource("road_source")', 'sources/1 = SubResource("water_source")',
+              'sources/2 = SubResource("slope_source")', 'sources/5 = SubResource("bg_source")']
     return "\n".join(lines) + "\n"
 
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    sheet, slopes, temple, cave, backgrounds, tiles = atlas()
-    sheet.save(OUT / "ground.png")
+    road, slopes, backgrounds, tiles = atlas()
+    road.save(OUT / "road.png")
     slopes.save(OUT / "slopes.png")
-    temple.save(OUT / "temple.png")
-    cave.save(OUT / "cave.png")
     backgrounds.save(OUT / "backgrounds.png")
     water = water_sheet()
     water.save(OUT / "water.png")
     (OUT / "tiles.tres").write_text(tile_set(tiles), encoding="utf-8")
-    parts = (sheet, temple, cave, slopes, backgrounds)
-    preview = Image.new("RGBA", (512, sum(p.height * 2 + 16 for p in parts) + 128))
+    preview = Image.new("RGBA", (512, road.height * 2 + slopes.height * 2 + backgrounds.height * 2 + 128 + 64))
     py = 0
-    for part in parts:
+    for part in (road, slopes, backgrounds):
         preview.paste(part.resize((512, part.height * 2), Image.NEAREST), (0, py))
         py += part.height * 2 + 16
     preview.paste(water.resize((512, 128), Image.NEAREST), (0, py))
     preview.save(OUT / "preview.png")
-    # the summer slopes also as loose pictures in tiles/summer/, to look at or drop on the Фон layer
-    summer = OUT / "summer"
-    summer.mkdir(exist_ok=True)
-    summer_tiles = [t for t in tiles if t["name"][0] == "slope" and len(t["name"]) > 3 and t["name"][3] == "summer"]
-    for tile in summer_tiles:
-        tile["im"].save(summer / f"{tile['name'][1]}.png")
-    strip = Image.new("RGBA", (T * len(summer_tiles), T * 2))
-    for i, tile in enumerate(summer_tiles):
-        strip.paste(tile["im"], (i * T, 0))
-    strip.save(summer / "all_summer_slopes.png")
-    puddle = Image.new("RGBA", (96, 32))
-    d = ImageDraw.Draw(puddle)
-    d.ellipse((4, 14, 92, 30), fill=rgb("2a628f") + (255,))
-    d.ellipse((10, 13, 86, 24), fill=rgb("72c8e0") + (255,))
-    d.ellipse((20, 14, 52, 19), fill=rgb("bdeef6") + (255,))
-    for x, y in ((18, 20), (48, 22), (74, 19)):
-        d.line((x, y, x + 2, y), fill=rgb("f4ffff") + (255,), width=2)
-    for x in (8, 30, 56, 82):
-        d.line((x, 16, x - 2, 8), fill=rgb("55a84e") + (255,), width=2)
-        d.line((x + 3, 16, x + 4, 9), fill=rgb("9ed36d") + (255,), width=2)
-    puddle.save(summer / "runout_puddle.png")
-    return sheet, slopes, temple, cave, backgrounds, tiles
+    return road, slopes, backgrounds, tiles
 
 
 if __name__ == "__main__":
