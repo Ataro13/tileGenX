@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://levels/level1/layout/tree.png" id="1_tex"]
+
+[node name="Tree" type="Sprite2D"]
+texture = ExtResource("1_tex")
+centered = false
+offset = Vector2(-128, -350)
+scale = Vector2(0.8, 0.8)

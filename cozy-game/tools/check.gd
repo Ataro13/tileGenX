@@ -639,6 +639,27 @@ func _ready() -> void:
 			and clean.find_children("*", "CollisionShape2D", true, false).is_empty() \
 			and clean.find_children("*", "StaticBody2D", true, false).is_empty(), \
 			"and its graphics are assigned, but the scene is clean: no palette, no collisions")
+	# ready-made prefabs, one per asset: each must load as a usable instance
+	var prefab_names := ["mushroom_trampoline", "vine_vertical", "vine_horizontal", "spikes_wood", \
+		"spikes_stone", "spikes_crystal", "bridge", "beam", "platform", "stump", "star_shard", \
+		"checkpoint", "brambles", "smoke", "blot", "torch", "butterfly_orange", "butterfly_blue", \
+		"waterfall", "grass", "grass_tall", "flowers", "tree", "bush", "ruin", "mushrooms", "boulder", "log"]
+	var prefabs_ok := true
+	for prefab_name in prefab_names:
+		var packed: PackedScene = load("res://levels/level1/prefabs/" + prefab_name + ".tscn")
+		if packed == null:
+			prefabs_ok = false
+			continue
+		var instance: Node = packed.instantiate()
+		prefabs_ok = prefabs_ok and instance != null
+		instance.free()
+	expect(prefabs_ok, "every asset has a ready prefab that loads")
+	var shroom := (load("res://levels/level1/prefabs/mushroom_trampoline.tscn") as PackedScene).instantiate() as MushroomTrampoline
+	expect(shroom != null and shroom.half_width == 46.0, "the mushroom prefab carries its script and setup")
+	shroom.free()
+	var torch := (load("res://levels/level1/prefabs/torch.tscn") as PackedScene).instantiate() as AnimatedSprite2D
+	expect(torch != null and torch.sprite_frames != null and torch.autoplay == "default", "the torch prefab animates on its own")
+	torch.free()
 	clean.queue_free()
 	print("CHECK done, failures: %d" % failures.size())
 	get_tree().quit(1 if failures else 0)

@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://levels/level1/world/mushroom_trampoline.png" id="1_tex"]
+[ext_resource type="Script" path="res://levels/level1/world/mushroom_trampoline.gd" id="2_script"]
+
+[node name="MushroomTrampoline" type="Sprite2D"]
+texture = ExtResource("1_tex")
+centered = false
+offset = Vector2(-58, -1)
+script = ExtResource("2_script")
+half_width = 46.0
