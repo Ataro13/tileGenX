@@ -318,6 +318,84 @@ def paint(solid, variant=0, cave=False, turf=None, oy=0, surface_only=False, tur
     return Image.fromarray(a)
 
 
+# --- AI-generated textures (tools/build_ai_textures.py) ----------------------
+# The sheets in ../source/ai_tilesets/ are pretty but their edges do not meet and
+# corners are missing. So the builder takes seamless 32 px textures from them and
+# paints the same complete, connecting 47-mask sets from those, neighbourhood and
+# all. If the textures are absent the procedural paint() below is used instead.
+AI_DIR = Path(__file__).resolve().parent.parent / "source" / "ai_tilesets" / "textures"
+
+
+def _tex(name):
+    path = AI_DIR / f"{name}.png"
+    return np.asarray(Image.open(path).convert("RGB")).astype(float) if path.exists() else None
+
+
+AI_FILL = {"grass": _tex("grass_fill"), "cave": _tex("cave_fill"), "temple": _tex("temple_fill")}
+AI_TOP = {"grass": _tex("grass_top"), "cave": _tex("cave_top"), "temple": _tex("temple_top")}
+AI_PAL = {"grass": SOIL, "cave": CAVE, "temple": TEMPLE}
+AI_STYLE = {"grass": "soil", "cave": "cave", "temple": "temple"}
+
+
+def paint_ai(solid, variant=0, theme="grass", oy=0, surface_only=False):
+    """paint() geometry with AI textures: fill everywhere, the theme's top band
+    (grass / moss / capstone) where the sky shows, shaded rims, then stamps."""
+    pal = AI_PAL[theme]
+    smooth = rounded(solid)
+    shape = ragged(smooth) if theme == "grass" else smooth
+
+    def distances(of):
+        dist = np.full(of.shape, 99.0)
+        ux, uy = np.zeros(of.shape, int), np.zeros(of.shape, int)
+        for dx, dy in OFFSETS:
+            found = (dist == 99.0) & ~around(of, dx, dy, True)
+            dist[found] = (dx * dx + dy * dy) ** .5
+            ux[found], uy[found] = dx, dy
+        return dist, ux, uy
+
+    dist, ux, uy = distances(shape)
+    gd, gx, gy = distances(smooth)
+
+    def cut(m):
+        return m[PAD + oy:PAD + oy + T, PAD:PAD + T]
+
+    inside, d, dx, dy = cut(shape), cut(dist), cut(ux), cut(uy)
+    gd, gx, gy = cut(gd), cut(gx), cut(gy)
+    y, x = np.mgrid[0:T, 0:T]
+    fill = AI_FILL[theme]
+    img = fill[y % fill.shape[0], x % fill.shape[1]].copy()
+    # the top band: grass, moss or capstone where air is above the surface
+    depth = np.array(TURF_DEPTH)[x] * (1.0 if theme == "grass" else 0.45 if theme == "cave" else 0.55)
+    above = (gy < 0) & (np.abs(gy) * 1.25 >= np.abs(gx))
+    top = AI_TOP[theme]
+    if top is not None:
+        band = above & (gd <= depth) & inside
+        rowm = np.minimum((np.clip(gd / np.maximum(depth, 1.0), 0, 1) * (top.shape[0] - 1)).astype(int), top.shape[0] - 1)
+        img[band] = top[rowm[band], (x % top.shape[1])[band]]
+        under = above & (gd > depth) & (gd <= depth + 3.5) & inside
+        img[under] = img[under] * 0.62 + np.array(pal["shade"], float) * 0.38
+    # rim light from the upper left, shade on the right and below
+    left = (dx < 0) & (np.abs(dx) >= np.abs(dy))
+    right = (dx > 0) & (np.abs(dx) >= np.abs(dy))
+    below = dy > np.abs(dx)
+    img[left & (d <= 4.5)] *= 1.10
+    img[right & (d <= 4.5)] *= 0.82
+    img[right & (d <= 2.3)] = img[right & (d <= 2.3)] * 0.75 + np.array(pal["rim"], float) * 0.25
+    img[below & (d <= 6)] *= 0.80
+    a = np.zeros((T, T, 4), float)
+    a[inside, :3] = img[inside]
+    a[inside, 3] = 255
+    details(a, inside & (d > 4), variant, AI_STYLE[theme])
+    if theme == "grass" and variant % 4 == 2 and (below & (d <= 3)).sum() > 24 and (above & (gd <= 2)).sum() > 24:
+        stamp(a, inside, 8, 20, HANGING_ROOTS, {"o": OUTLINE, "b": rgb("9a6642")})   # thin turf, roots under it
+    outline = np.clip((3.0 - d) / 1.5, 0, 1) * 0.78
+    a[inside, :3] = a[inside, :3] * (1 - outline[inside, None]) + np.array(pal["line"], float) * outline[inside, None]
+    if surface_only:
+        keep = (gy < 0) & (gd <= np.array(TURF_DEPTH)[x] + 3.5) & inside
+        a[~keep] = 0
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def cells_shape(mask, height=3):
     """The ground around a tile, from its autotile mask."""
     solid = np.zeros((PAD * height, PAD * 3), bool)
@@ -329,15 +407,21 @@ def cells_shape(mask, height=3):
 
 
 def ground_tile(mask, variant=0):
+    if AI_FILL["grass"] is not None:
+        return paint_ai(cells_shape(mask), variant, "grass")
     return paint(cells_shape(mask), variant, turf=TURF)
 
 
 def wall_tile(mask, variant=0):
+    if AI_FILL["cave"] is not None:
+        return paint_ai(cells_shape(mask), variant, "cave")
     return paint(cells_shape(mask), variant, cave=True, turf=MOSS, turf_depth=0.45)
 
 
 def temple_tile(mask, variant=0):
-    """A solid temple block set: dressed sandstone, no turf."""
+    """A solid temple block set: dressed sandstone with a capstone top band."""
+    if AI_FILL["temple"] is not None:
+        return paint_ai(cells_shape(mask), variant, "temple")
     return paint(cells_shape(mask), variant, style="temple")
 
 
@@ -356,8 +440,12 @@ def slope_tile(left, right, slide, surface="grass"):
     else:
         turf = TURF
     im = Image.new("RGBA", (T, T * 2))
-    im.paste(paint(solid, 0, turf=turf), (0, 0))
-    im.paste(paint(solid, 0, turf=turf, oy=T, surface_only=True), (0, T))
+    if surface == "grass" and AI_FILL["grass"] is not None:
+        im.paste(paint_ai(solid, 0, "grass"), (0, 0))
+        im.paste(paint_ai(solid, 0, "grass", oy=T, surface_only=True), (0, T))
+    else:
+        im.paste(paint(solid, 0, turf=turf), (0, 0))
+        im.paste(paint(solid, 0, turf=turf, oy=T, surface_only=True), (0, T))
     if slide:                                                  # glints: on ice, dew drops on summer grass
         a = np.array(im)
         glint = (255, 250, 214, 255) if surface == "summer" else (255, 255, 255, 255)
@@ -378,7 +466,7 @@ def ledge_tile(kind, part):
     if kind == "grass":
         solid = np.zeros((PAD * 3, PAD * 3), bool)
         solid[PAD:PAD + 17, PAD * (1 if part == 0 else 0):PAD * (2 if part == 2 else 3)] = True
-        im = paint(solid, 0, turf=TURF)
+        im = paint_ai(solid, 0, "grass") if AI_FILL["grass"] is not None else paint(solid, 0, turf=TURF)
         d = ImageDraw.Draw(im)
         for x, length in ((7, 7), (21, 10)):
             d.line((x, 15, x + 1, 15 + length // 2, x, 15 + length), fill=OUTLINE + (255,), width=3)
@@ -523,6 +611,13 @@ def atlas():
     ]
     for name, im in extras:
         add(im, ("extra", name), 3)
+    # background walls for the Фон layer: one seamless dark tile per type and variant,
+    # painted by hand behind the level (earth / cave / temple)
+    for bg_theme in ("earth", "cave", "temple"):
+        for v in range(3):
+            path = AI_DIR / f"bg_{bg_theme}_{v}.png"
+            if path.exists():
+                add(Image.open(path).convert("RGBA"), ("bg", bg_theme, v), 3)
     for slide in (False, True):
         for name, left, right in SLOPES:
             # slopes count as ground for their neighbours, but autotiling never picks them
@@ -572,11 +667,22 @@ def sheet_of(tiles, height):
     return sheet
 
 
+def water_frame_ai(surface, frame):
+    """AI water: the foam-crest texture flows sideways, bubbles rise through the fill."""
+    if surface:
+        tex = np.roll(np.asarray(Image.open(AI_DIR / "water_surf.png").convert("RGBA")), frame * 4, axis=1)
+    else:
+        tex = np.roll(np.asarray(Image.open(AI_DIR / "water_fill.png").convert("RGBA")), (-frame * 4, frame * 4), axis=(0, 1))
+    return Image.fromarray(tex)
+
+
 def water_sheet():
     sheet = Image.new("RGBA", (T * 8, T * 2))
+    ai = (AI_DIR / "water_surf.png").exists() and (AI_DIR / "water_fill.png").exists()
     for row, surface in enumerate((True, False)):
         for frame in range(8):
-            sheet.paste(water_frame(surface, frame), (frame * T, row * T))
+            frame_im = water_frame_ai(surface, frame) if ai else water_frame(surface, frame)
+            sheet.paste(frame_im, (frame * T, row * T))
     return sheet
 
 
