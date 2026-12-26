@@ -132,6 +132,25 @@ func _ready() -> void:
 			and side.call(corner, TileSet.CELL_NEIGHBOR_RIGHT_SIDE), "autotiling picks a corner")
 	expect(side.call(middle, TileSet.CELL_NEIGHBOR_TOP_SIDE) and side.call(middle, TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER), "and a middle")
 	trial.queue_free()
+	# the cave backdrop layer never becomes solid, whatever is painted on it
+	var backdrop := TileMapLayer.new()
+	backdrop.name = "Фон"
+	backdrop.tile_set = layer.tile_set
+	backdrop.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))   # a solid ground tile
+	add_child(backdrop)
+	var backdrop_map := LevelMap.new()
+	backdrop_map.add(backdrop)
+	expect(backdrop_map.columns.is_empty() and backdrop_map.floor_at(112.0, 128.0) == LevelMap.NOTHING, \
+		"tiles on the Фон layer stay walk-through, never an invisible wall")
+	backdrop.queue_free()
+	var ground_only := TileMapLayer.new()
+	ground_only.tile_set = layer.tile_set
+	ground_only.set_cell(Vector2i(3, 3), 0, Vector2i(0, 0))
+	add_child(ground_only)
+	var ground_map := LevelMap.new()
+	ground_map.add(ground_only)
+	expect(ground_map.floor_at(112.0, 128.0) == 96.0, "the same tile on a ground layer is solid")
+	ground_only.queue_free()
 	# the other two brushes, and plain pictures that need no shader
 	var pool: TileMapLayer = show.get_node("Уровень/Вода")
 	var source: TileSetAtlasSource = layer.tile_set.get_source(1)
@@ -148,7 +167,23 @@ func _ready() -> void:
 			shallow = true
 		if data != null and data.get_custom_data("slide"):
 			slippery += 1
-	expect(slope_source.get_tiles_count() >= 34 and shallow and slippery >= 16, "quarter, ice, rock and summer slopes are painted")
+	expect(slope_source.get_tiles_count() >= 28 and shallow and slippery >= 16, "quarter, ice, rock and summer slopes are painted")
+	# no invisible solids in the set: every solid slope tile has a visible picture
+	var slope_image := slope_source.texture.get_image()
+	var invisible_solids := 0
+	for tile_index in slope_source.get_tiles_count():
+		var region: Rect2i = slope_source.get_tile_texture_region(slope_source.get_tile_id(tile_index))
+		var seen := false
+		for py in range(region.position.y, region.position.y + region.size.y):
+			for px in range(region.position.x, region.position.x + region.size.x):
+				if slope_image.get_pixel(px, py).a > 0.05:
+					seen = true
+					break
+			if seen:
+				break
+		if not seen:
+			invisible_solids += 1
+	expect(invisible_solids == 0, "no invisible solid slope tiles to paint by accident")
 	expect(show.owl_points.size() >= 6, "the owl points are in the scene")
 	var custom := OwlPoint.new()
 	custom.lesson_id = "custom_test"
@@ -647,6 +682,7 @@ func _ready() -> void:
 	var clean_ground: TileMapLayer = clean.get_node("Уровень/Земля")
 	var clean_water: TileMapLayer = clean.get_node("Уровень/Вода")
 	expect(clean_ground.get_used_cells().is_empty() and clean_water.get_used_cells().is_empty() \
+			and clean.get_node("Уровень/Фон").get_used_cells().is_empty() \
 		and clean.stars.is_empty() and clean.blots.is_empty() and clean.islets.is_empty() \
 		and clean.owl_points.size() == 1, "the working scene is clean, with the one template owl point waiting above the map")
 	var sky: Sprite2D = clean.get_node("Небо/Картинка")

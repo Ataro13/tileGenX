@@ -19,6 +19,9 @@ func add(layer: TileMapLayer) -> void:
 		return
 	var wet := {}
 	cell = Vector2(layer.tile_set.tile_size)
+	# The "Фон" backdrop layer is walked through, whatever tiles are painted on it:
+	# its cells must never turn into invisible walls behind the ground layer.
+	var backdrop := layer.name == &"Фон"
 	for at in layer.get_used_cells():
 		var data := layer.get_cell_tile_data(at)
 		if data == null:
@@ -26,7 +29,7 @@ func add(layer: TileMapLayer) -> void:
 		var kind: int = data.get_custom_data("kind")
 		if kind == WATER:
 			wet[at] = true
-		elif kind == SOLID or kind == LEDGE:
+		elif (kind == SOLID or kind == LEDGE) and not backdrop:
 			origin = layer.position      # where the ground layer stands
 			var column: Array = columns.get_or_add(at.x, [])
 			column.append({"row": at.y, "ledge": kind == LEDGE, "left": data.get_custom_data("left"),
